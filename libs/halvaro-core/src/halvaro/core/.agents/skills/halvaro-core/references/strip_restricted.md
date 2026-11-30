@@ -6,7 +6,7 @@ strip_restricted(frame: pd.DataFrame, context: Context) -> pd.DataFrame
 
 Use this when you have a frame and must remove the restricted columns (pay, birth date) before a session that may not read them sees it.
 
-Rule: when the context has restricted access the frame is returned as it is. Otherwise every column whose header, read after its last dot, equals the bare name of a restricted column of the data dictionary is dropped, so a qualified header such as 'table.column' or the full 'source.table.column' id cannot carry it past the guard. Other columns, their order and the rows are kept.
+Rule: when the context has restricted access the frame is returned as it is. Otherwise every column whose header, read after its last dot, equals the bare name of a restricted column of the data dictionary (in any letter case, blanks around it ignored) is dropped, so a qualified header such as 'table.column' or the full 'source.table.column' id cannot carry it past the guard. Other columns, their order and the rows are kept.
 
 ## Args
 

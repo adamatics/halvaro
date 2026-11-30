@@ -67,6 +67,15 @@ def _unique(employee: pd.DataFrame, what: str) -> None:
         raise FrameError(f"{what} has {len(dup)} duplicate emp_key values (for example {dup.iloc[0]}); one row per person is required")
 
 
+def _unique_key(frame: pd.DataFrame, key: str, what: str) -> None:
+    """A table of a master (team, role, grade, department, site) has one row per key; a key twice would multiply the rows of every result that joins it, and pandas would only say that a merge is not many to one."""
+    if key not in frame.columns:      # a missing column is named by the check of the function that needs it
+        return
+    dup = frame[key][frame[key].duplicated()]
+    if len(dup):
+        raise FrameError(f"{what} has {len(dup)} duplicate {key} values (for example {dup.iloc[0]}); one row per key is required, or the many-to-one join of the people to it would multiply them")
+
+
 def _active(employee: pd.DataFrame, as_of: dt.date) -> pd.Series:
     """Employed on the date: hired on or before it and not left. `leave_date` is the last day employed (the last term ends on it)."""
     d = pd.Timestamp(as_of)
@@ -161,6 +170,8 @@ def org_on(employee: pd.DataFrame, term: pd.DataFrame, team: pd.DataFrame, role:
     _need(grade, ["gra_key", "level"], "hr.grade")
     _need(department, ["dep_key", "dep_code"], "hr.department")
     _unique(employee, "hr.employee")
+    for frame, key, what in ((team, "team_key", "hr.team"), (role, "role_key", "hr.role"), (grade, "gra_key", "hr.grade"), (department, "dep_key", "hr.department"), (site, "site_key", "hr.site")):
+        _unique_key(frame, key, what)
     terms = terms_on(term, as_of)
     _require_terms(employee, terms, as_of)
     orphan = terms.loc[~terms["emp_key"].isin(employee["emp_key"]), "emp_key"]
@@ -218,6 +229,7 @@ def headcount_on(employee: pd.DataFrame, term: pd.DataFrame, team: pd.DataFrame,
     _need(employee, ["emp_key", "hire_date", "leave_date", "legal_entity_key"], "hr.employee")
     _need(team, ["team_key", "dep_key"], "hr.team")
     _unique(employee, "hr.employee")
+    _unique_key(team, "team_key", "hr.team")
     terms = terms_on(term, as_of)
     _require_terms(employee, terms, as_of)
     act = employee.loc[cast(Any, _active(employee, as_of).values), ["emp_key", "legal_entity_key"]]

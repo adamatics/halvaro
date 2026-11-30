@@ -68,7 +68,7 @@ pandas.DataFrame with le_key, cc_key, gl_key, period, budget, actual, variance, 
 
 ## Raises
 
-FrameError: a column is missing, the version has no lines, or a frame has more than one row for an entity, cost centre, account and period.
+FrameError: a column is missing, the version has no lines, an amount is null, or a frame has more than one row for an entity, cost centre, account and period.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example
@@ -391,7 +391,7 @@ eliminations(consolidation_entry: pd.DataFrame, group_trial_balance: pd.DataFram
 
 Use this when you need to check the consolidation entries of the group: that they are positive, balanced, between two different accounts, complete by type, and zero over a period.
 
-Rule: every violation is listed. non_positive_amount: an amount that is not above zero. entry_unbalanced: a stored difference above tolerance. same_account: an entry that debits and credits the same account of the same entity. entry_type_missing: a type of required_types without an entry (PROPOSED investment, ic_loan, ic_trade_revenue). period_not_zero: with the group trial balance, the eliminations of a period that do not sum to zero within period_tolerance. The entries are not recomputed from the books of the entities.
+Rule: every violation is listed. non_positive_amount: an amount that is not above zero. entry_unbalanced: a stored difference above tolerance. same_account: an entry that debits and credits the same account of the same entity. entry_value_missing: an entry whose amount or difference is null. entry_type_missing: a type of required_types without an entry (PROPOSED investment, ic_loan, ic_trade_revenue). period_not_zero: with the group trial balance, the eliminations of a period that do not sum to zero within period_tolerance. The entries are not recomputed from the books of the entities.
 
 ## Args
 
@@ -596,7 +596,7 @@ pandas.DataFrame with prj_key, period, currency, price_exposure, price_recoverab
 
 ## Raises
 
-FrameError: a column is missing or a project has more than one row in the period.
+FrameError: a column is missing, the period is not text like 2025-11, or a project has more than one row in the period.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example
@@ -690,7 +690,7 @@ Envelope whose value is a DataFrame with period, gl_key, le01_movement_dkk, le02
 
 ## Raises
 
-FrameError: a column is missing, an amount_dkk is null, or the lines name an entity other than LE-01 and LE-02.
+FrameError: a column is missing, an amount_dkk is null, a consolidation entry repeats its year, period and number, or the lines name an entity other than LE-01 and LE-02.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example
@@ -1114,7 +1114,7 @@ pandas.DataFrame of violations with table, key, rule and detail; the rules are r
 
 ## Raises
 
-FrameError: a column is missing, a tolerance is negative or not a number, an account range is not a (first, last) pair, or a row is repeated for an entity, department and period.
+FrameError: a column is missing, a tolerance is negative or not a number, an account range is not a (first, last) pair, a row is repeated for an entity, department and period, or a trial balance row is repeated for an entity, period and account.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example
@@ -1624,7 +1624,7 @@ Envelope whose value is the input plus rolled_opening_balance, rolled_closing_ba
 
 ## Raises
 
-FrameError: a column is missing, the retained earnings account is not a balance sheet account of gl_account, or the retained earnings opening balance jumps at a fiscal year start (the table already carries the results).
+FrameError: a column is missing, a trial balance row is repeated for an entity, period and account, the retained earnings account is not a balance sheet account of gl_account, or the retained earnings opening balance jumps at a fiscal year start (the table already carries the results).
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example
@@ -1860,7 +1860,7 @@ pandas.DataFrame with sup_key, category, n_invoices and spend_dkk, sorted by sup
 
 ## Raises
 
-FrameError: a column is missing, a supplier or an invoice key is duplicated, start is after end, or an invoice is from a supplier that is not in the supplier frame.
+FrameError: a column is missing, a supplier or an invoice key is duplicated, start is after end, an invoice type is neither invoice nor credit_note, or an invoice is from a supplier that is not in the supplier frame.
 PeriodError: start or end is a number, not a date, an unreadable text or has a time zone.
 StageRefusal: a source of the function is above the stage of the context.
 
@@ -2050,7 +2050,7 @@ Envelope whose value is a DataFrame with period, n_lines, sum_dkk, sum_recompute
 
 ## Raises
 
-FrameError: a column is missing, month is not a whole number from 1 to 12, eur_rate is not a positive number, or the EUR lines of a period are translated at a rate that differs from the fixed rate by more than rate_tolerance.
+FrameError: a column is missing, a trial balance row is repeated for an entity, period and account, month is not a whole number from 1 to 12, eur_rate is not a positive number, or the EUR lines of a period are translated at a rate that differs from the fixed rate by more than rate_tolerance.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

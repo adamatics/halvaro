@@ -157,7 +157,10 @@ def tender_limit(R: pd.DataFrame, CL: pd.DataFrame | None = None, OT: pd.DataFra
         _need(OT, ["opp_key", "bid_deadline"], "open_tenders frame")
         if OT["opp_key"].duplicated().any():
             raise FrameError("the open_tenders frame has more than one row for an opportunity")
-        ot = pd.to_datetime(OT.set_index("opp_key")["bid_deadline"]).dt.normalize()
+        try:
+            ot = pd.to_datetime(OT.set_index("opp_key")["bid_deadline"]).dt.normalize()
+        except (ValueError, TypeError, OverflowError) as e:
+            raise FrameError(f"open_tenders frame bid_deadline holds a value that is not a date: {e}") from None
     out = []
     r: Any
     for r in t.itertuples():
@@ -186,7 +189,11 @@ def tender_limit(R: pd.DataFrame, CL: pd.DataFrame | None = None, OT: pd.DataFra
                     w.append(f"due {r.due.date()} differs from the bid deadline {bd.date()}")
             else:
                 w.append("the opportunity is not an open tender")
-        out.append(TenderLimit(r.cus_key, int(r.request_no), r.opp_key, float(r.limit_kgco2e_per_m), r.due, crm, la, bd, da, tuple(w)))
+        try:
+            number = int(r.request_no)
+        except (ValueError, TypeError):
+            raise FrameError(f"energy-esg.esg_data_request.request_no holds a value that is not a whole number: {r.request_no!r}") from None
+        out.append(TenderLimit(r.cus_key, number, r.opp_key, float(r.limit_kgco2e_per_m), r.due, crm, la, bd, da, tuple(w)))
     return out
 
 

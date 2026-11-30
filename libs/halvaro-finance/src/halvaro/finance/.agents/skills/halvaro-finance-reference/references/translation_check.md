@@ -22,7 +22,7 @@ Envelope whose value is a DataFrame with period, n_lines, sum_dkk, sum_recompute
 
 ## Raises
 
-FrameError: a column is missing, month is not a whole number from 1 to 12, eur_rate is not a positive number, or the EUR lines of a period are translated at a rate that differs from the fixed rate by more than rate_tolerance.
+FrameError: a column is missing, a trial balance row is repeated for an entity, period and account, month is not a whole number from 1 to 12, eur_rate is not a positive number, or the EUR lines of a period are translated at a rate that differs from the fixed rate by more than rate_tolerance.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

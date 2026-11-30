@@ -10,6 +10,8 @@ import pytest
 import halvaro.core as core
 from halvaro.core import registry
 
+CORE_VERSION = registry.library_version("halvaro-core")  # the installed distribution may carry a dev stamp in CI
+
 SRC = Path(core.__file__).parent
 
 
@@ -59,7 +61,7 @@ def test_make_envelope_stamps_provenance():
     f = [core.fact("legal.DK.holiday.annual_days"), core.fact("world.fx_eur_dkk_fixed")]
     env = core.make_envelope(25, "halvaro.core.facts.fact", facts=f, sources=("hr.employee.emp_key", "finance.cost_centre.cc_key"))
     assert env.status == "VERIFY" and env.stage == "month3" and env.synthetic is True
-    assert env.function == "halvaro.core.facts.fact" and env.snapshot == core.snapshot_hash() and env.library_version == core.__version__
+    assert env.function == "halvaro.core.facts.fact" and env.snapshot == core.snapshot_hash() and env.library_version == CORE_VERSION
     assert env.facts_used[0][0] == "legal.DK.holiday.annual_days"
     assert core.make_envelope(1, facts=[core.fact("world.fx_eur_dkk_fixed")]).status == "ok"
 
@@ -132,7 +134,7 @@ def test_export_index_keeps_the_ids_of_one_distribution_and_stamps_it(fake_libra
     assert [r["id"] for r in fake] == ["halvaro.fake.mod.probe"], "halvaro.fakex. is not halvaro.fake."
     assert fake[0]["library"] == "halvaro-fake" and fake[0]["version"] == "9.9.9" and fake[0]["stage"] == "day1"
     cores = registry.export_index()
-    assert cores and all(r["id"].startswith("halvaro.core.") and r["library"] == "halvaro-core" and r["version"] == core.__version__ for r in cores)
+    assert cores and all(r["id"].startswith("halvaro.core.") and r["library"] == "halvaro-core" and r["version"] == CORE_VERSION for r in cores)
     assert not {"halvaro.fake.mod.probe", "halvaro.fakex.mod.other"} & {r["id"] for r in cores}, "the core index does not pick up another distribution"
     import yaml
     registry.export_index(tmp_path / "fake.yaml", library="halvaro-fake")
@@ -169,11 +171,11 @@ def test_a_version_module_without_a_version_raises(monkeypatch):
 
 def test_make_envelope_stamps_the_version_of_the_distribution_of_the_function(fake_library):
     assert core.make_envelope(1, "halvaro.fake.mod.probe").library_version == "9.9.9" and core.make_envelope(1, "halvaro.fake.mod.probe").warnings == ()
-    assert core.make_envelope(1, "halvaro.core.keys.parse_key").library_version == core.__version__
-    assert core.make_envelope(1).library_version == core.__version__, "no function id: the core version"
+    assert core.make_envelope(1, "halvaro.core.keys.parse_key").library_version == CORE_VERSION
+    assert core.make_envelope(1).library_version == CORE_VERSION, "no function id: the core version"
 
 
 def test_make_envelope_falls_back_to_the_core_version_with_a_warning_instead_of_failing():
     for fid in ("not_an_id", "halvaro.nothing.mod.f"):
         env = core.make_envelope(1, fid, warnings=("kept",))
-        assert env.library_version == core.__version__ and env.warnings[0] == "kept" and "unknown" in env.warnings[1] and fid in env.warnings[1], fid
+        assert env.library_version == CORE_VERSION and env.warnings[0] == "kept" and "unknown" in env.warnings[1] and fid in env.warnings[1], fid

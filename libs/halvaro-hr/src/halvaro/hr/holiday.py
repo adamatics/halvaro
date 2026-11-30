@@ -5,15 +5,23 @@ import calendar
 import datetime as dt
 import re
 import warnings
-from typing import Any, Sequence, cast
+from collections.abc import Sequence
+from typing import Any, cast
 
 import pandas as pd
-
 from halvaro.core import FrameError, combine_status, fact
 from halvaro.core.registry import function
 
-from .holiday_results import AccrualRows, CarryOverProjectionRows, CarryOverRows, HighCarryOverRows, HolidayBalance, LeaveLedgerRows, LedgerRows
-from .org import PolicyDefault, policy_number
+from .holiday_results import (
+    AccrualRows,
+    CarryOverProjectionRows,
+    CarryOverRows,
+    HighCarryOverRows,
+    HolidayBalance,
+    LeaveLedgerRows,
+    LedgerRows,
+)
+from .org import PolicyDefault, _unique_key, policy_number
 
 _ACCR = "legal.{c}.holiday.accrual_days_per_month"
 _CAP = "legal.{c}.holiday.carryover.default_max_days"
@@ -30,6 +38,18 @@ _LABELS = tuple(_FORMAT.format(c=c) for c in ("DK", "DE"))
 _START_FACTS = tuple(_START_M.format(c=c) for c in ("DK", "DE")) + tuple(_START_D.format(c=c) for c in ("DK", "DE"))
 _CAPS = (_CAP.format(c="DK"), _CAP.format(c="DE"), _AGR)
 _WINDOW = "world.window_start"
+
+
+
+def _numeric(frame: pd.DataFrame, columns: Sequence[str], what: str) -> pd.DataFrame:
+    """A copy of the frame whose columns are numbers: an empty frame from a loader has object columns and a column of texts such as "2.08" is read as the number; a text that is no number is a FrameError naming the column."""
+    out = frame.copy()
+    for c in columns:
+        try:
+            out[c] = pd.to_numeric(out[c])
+        except (ValueError, TypeError) as e:
+            raise FrameError(f"{what} column {c} must hold numbers, it holds {out[c].map(type).value_counts().to_dict()} ({str(e)[:60]})") from e
+    return out
 
 
 def _need(frame: pd.DataFrame, columns: Sequence[str], what: str) -> None:
@@ -214,6 +234,7 @@ def holiday_ledger(ent: pd.DataFrame, acc: pd.DataFrame) -> LedgerRows:
     _need(acc, ["emp_key", "holiday_year", "period", "accrued_days", "taken_days"], "hr.holiday_accrual")
     if ent.duplicated(["emp_key", "holiday_year"]).any():
         raise FrameError("hr.holiday_entitlement has several rows for one person and holiday year; expected 1")
+    acc, ent = _numeric(acc, ["accrued_days", "taken_days"], "hr.holiday_accrual"), _numeric(ent, ["carried_in_days"], "hr.holiday_entitlement")
     a = acc.merge(ent[["emp_key", "holiday_year", "carried_in_days", "opening_balance"]], on=["emp_key", "holiday_year"], how="left", validate="many_to_one")
     a = a.sort_values(["emp_key", "holiday_year", "period"]).reset_index(drop=True)
     a["missing_entitlement"] = a["carried_in_days"].isna()
@@ -387,6 +408,8 @@ def accrual_expected(employee: pd.DataFrame, leave_record: pd.DataFrame, acc: pd
     _need(employee, ["emp_key", "hire_date", "leave_date"], "hr.employee")
     _need(leave_record, ["emp_key", "leave_type", "start", "end"], "hr.leave_record")
     _need(acc, ["emp_key", "holiday_year", "period", "accrued_days"], "hr.holiday_accrual")
+    _unique_key(employee, "emp_key", "hr.employee")
+    acc = _numeric(acc, ["accrued_days"], "hr.holiday_accrual")
     unknown = sorted(set(acc["emp_key"]) - set(employee["emp_key"]))
     if unknown:
         raise FrameError(f"{len(unknown)} people of the accrual frame are not in hr.employee (for example {unknown[0]})")

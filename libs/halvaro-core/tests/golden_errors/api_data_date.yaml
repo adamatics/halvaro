@@ -1,0 +1,9 @@
+# Golden error case of halvaro-core.api_data_date: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: api_data_date
+why: no attempt at all is refused before any call
+args:
+- client
+kwargs:
+  attempts: 0
+raises: ApiBadRequest
+message: attempts must be at least 1, got 0.

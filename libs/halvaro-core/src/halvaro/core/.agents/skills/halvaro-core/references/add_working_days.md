@@ -21,6 +21,7 @@ datetime.date: the n-th working day on or after start.
 ## Raises
 
 FrameError: n is less than 1.
+PeriodError: start is not a date.
 UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 
 ## Example

@@ -23,7 +23,7 @@ Typed form: BadDebtRow.from_frame(envelope.value), one frozen model per row.
 
 ## Raises
 
-FrameError: the frame lacks a required column or a due date cannot be read.
+FrameError: the frame lacks a required column, an item is repeated or a due date cannot be read.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

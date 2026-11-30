@@ -1,0 +1,8 @@
+# Golden error case of halvaro-hr.load_hr_frames: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: load_hr_frames
+why: a table name that is no HR table
+args:
+- client
+- - nonsense
+raises: FrameError
+message: "Table 'nonsense' is not an HR table. Known: employee, allocation, employment_term, leave_record, team, role, grade, site, department."

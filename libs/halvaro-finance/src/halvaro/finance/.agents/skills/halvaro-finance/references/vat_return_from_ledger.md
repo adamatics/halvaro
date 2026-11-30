@@ -8,7 +8,7 @@ Use this when you need the VAT return of each entity and month rebuilt from the 
 
 Rule: output boxes read the credit side of the output accounts (GL-4710, GL-4720) and input boxes the debit side of the input accounts (GL-2510, GL-2520), each box by its VAT codes. The taxable base
 of a box is the sum of vat_base of its lines. vat_payable = total_output_vat less total_input_vat. Every month from the first to the last period of the entity is listed, a month without lines
-has zeros. The box layout is a generator placeholder (fact frep.vat.boxes, status VERIFY) and its status is carried in the envelope.
+has zeros. The box layout is a generator placeholder (fact frep.vat.boxes, status VERIFY) and its status is carried in the envelope. A line on an account of the boxes whose VAT code belongs to no box of that account is not in the return; the warnings of the envelope say how many and which codes. An empty frame gives an empty frame with the columns below.
 
 ## Args
 

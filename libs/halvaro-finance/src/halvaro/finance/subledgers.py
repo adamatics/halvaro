@@ -13,7 +13,7 @@ import pandas as pd
 from halvaro.core import Envelope, FrameError, convert, fact, make_envelope
 
 from ._guard import staged
-from ._util import _cents, _control, _day, _days, _entity_currency, _need, _opening
+from ._util import _cents, _control, _day, _days, _entity_currency, _need, _opening, _unique
 
 _BAD_DEBT = "fin.payment.bad_debt_write_off_after_days_overdue"
 _FX_FACTS = ("world.fx_eur_dkk_fixed", "world.fx_sek_dkk_fixed")
@@ -61,7 +61,7 @@ def open_items_ar(customer_invoice: pd.DataFrame, payment_allocation: pd.DataFra
         Typed form: OpenItemArRow.from_frame(the frame), one frozen model per row.
 
     Raises:
-        FrameError: a frame lacks a required column, a date cannot be read, an allocation names a payment that is not in the payment frame, or the opening items are empty (the entity currencies are taken from them).
+        FrameError: a frame lacks a required column, an invoice key repeats, a date cannot be read, an allocation names a payment that is not in the payment frame, or the opening items are empty (the entity currencies are taken from them).
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -84,6 +84,7 @@ def open_items_ar(customer_invoice: pd.DataFrame, payment_allocation: pd.DataFra
     d = _day(as_of)
     _need(customer_invoice, ["inv_key", "le_key", "cus_key", "invoice_type", "invoice_date", "due_date", "gross_amount_le", "retention_amount_le", "retention_release_date", "written_off_date",
                              "counterpart_le_key"], "finance.customer_invoice")
+    _unique(customer_invoice, "inv_key", "finance.customer_invoice")
     ar, ret = _control(gl_account, "ar"), _control(gl_account, "retention")
     ci = _days(customer_invoice[customer_invoice["counterpart_le_key"].isna()], ["invoice_date", "due_date", "retention_release_date", "written_off_date"], "finance.customer_invoice")
     ci = ci[ci["invoice_date"] <= d]
@@ -138,7 +139,7 @@ def open_items_ap(supplier_invoice: pd.DataFrame, payment_allocation: pd.DataFra
         Typed form: OpenItemApRow.from_frame(the frame), one frozen model per row.
 
     Raises:
-        FrameError: a frame lacks a required column, a date cannot be read, an allocation names a payment that is not in the payment frame, or the opening items are empty (the entity currencies are taken from them).
+        FrameError: a frame lacks a required column, an invoice key repeats, a date cannot be read, an allocation names a payment that is not in the payment frame, or the opening items are empty (the entity currencies are taken from them).
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -162,6 +163,7 @@ def open_items_ap(supplier_invoice: pd.DataFrame, payment_allocation: pd.DataFra
     """
     d = _day(as_of)
     _need(supplier_invoice, ["sinv_key", "le_key", "sup_key", "invoice_type", "invoice_date", "due_date", "payable_amount_le"], "finance.supplier_invoice")
+    _unique(supplier_invoice, "sinv_key", "finance.supplier_invoice")
     ap = _control(gl_account, "ap")
     si = _days(supplier_invoice, ["invoice_date", "due_date"], "finance.supplier_invoice")
     si = si[si["invoice_date"] <= d]
@@ -204,7 +206,7 @@ def retention_receivable(open_items: pd.DataFrame) -> pd.DataFrame:
         Typed form: RetentionRow.from_frame(the frame), one frozen model per row.
 
     Raises:
-        FrameError: the frame lacks a required column.
+        FrameError: the frame lacks a required column or an item is repeated.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -225,6 +227,8 @@ def retention_receivable(open_items: pd.DataFrame) -> pd.DataFrame:
         [['invoice', 100.0], ['total', 100.0]]
     """
     _need(open_items, ["item_key", "le_key", "cus_key", "document_date", "release_date", "retention_held", "currency", "source"], "open_items_ar output")
+    if open_items.duplicated(["le_key", "item_key"] + (["source"] if "source" in open_items.columns else [])).any():
+        raise FrameError("open items repeat an item_key; there is one row per item. Build the items again with open_items_ar or open_items_ap, without overlapping input")
     held = open_items[open_items["retention_held"] != 0]
     items = held[["item_key", "source", "le_key", "cus_key", "document_date", "release_date", "currency", "retention_held"]].reset_index(drop=True)
     tot = open_items.groupby(["le_key", "currency"], as_index=False)["retention_held"].sum().assign(item_key=None, source="total")
@@ -264,7 +268,7 @@ def ageing(open_items: pd.DataFrame, as_of: dt.date, *, party: str = "cus_key", 
         Typed form: AgeingRow.from_frame(the frame) for customers and AgeingApRow.from_frame(the frame) for suppliers, one frozen model per row.
 
     Raises:
-        FrameError: the frame lacks a required column or a due date cannot be read.
+        FrameError: the frame lacks a required column, an item is repeated, the items of one entity carry more than one currency or a due date cannot be read.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -285,6 +289,10 @@ def ageing(open_items: pd.DataFrame, as_of: dt.date, *, party: str = "cus_key", 
         [['CUS-1', '31-60', 1, 900.0]]
     """
     _need(open_items, ["le_key", party, "due_date", "open_amount", "item_key"], "open items")
+    if open_items.duplicated(["le_key", "item_key"] + (["source"] if "source" in open_items.columns else [])).any():
+        raise FrameError("open items repeat an item_key; there is one row per item. Build the items again with open_items_ar or open_items_ap, without overlapping input")
+    if "currency" in open_items.columns and (open_items.groupby("le_key")["currency"].nunique() > 1).any():
+        raise FrameError("open items of one entity carry more than one currency; the ledger of an entity is in one currency and ageing adds the amounts of an entity, so a mix is refused")
     d = _day(as_of)
     labels = _bucket_labels(buckets)
     x = _days(open_items[["le_key", party, "due_date", "item_key"]], ["due_date"], "open items").assign(open_amount=_receivable(open_items).round(2))
@@ -317,7 +325,7 @@ def bad_debt_candidates(open_items: pd.DataFrame, as_of: dt.date) -> Envelope:
         Typed form: BadDebtRow.from_frame(envelope.value), one frozen model per row.
 
     Raises:
-        FrameError: the frame lacks a required column or a due date cannot be read.
+        FrameError: the frame lacks a required column, an item is repeated or a due date cannot be read.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -339,6 +347,8 @@ def bad_debt_candidates(open_items: pd.DataFrame, as_of: dt.date) -> Envelope:
         True
     """
     _need(open_items, ["item_key", "le_key", "due_date", "open_amount"], "open items")
+    if open_items.duplicated(["le_key", "item_key"] + (["source"] if "source" in open_items.columns else [])).any():
+        raise FrameError("open items repeat an item_key; there is one row per item. Build the items again with open_items_ar or open_items_ap, without overlapping input")
     d, f = _day(as_of), fact(_BAD_DEBT)
     x = _days(open_items, ["due_date"], "open items").assign(receivable_net=_receivable(open_items).round(2))
     late = (d - x["due_date"]).dt.days

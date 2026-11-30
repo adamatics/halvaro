@@ -418,11 +418,11 @@ def bank_reconciliation(bank_balance: pd.DataFrame, payment: pd.DataFrame, bank_
         context: A halvaro.core.Context (stage and role of the session), required.
 
     Returns:
-        DataFrame with le_key, bank_account, balance_date, computed_balance, closing_balance, difference (currency units to the cent) and currency; empty when there are no bank accounts.
+        DataFrame with le_key, bank_account, balance_date, computed_balance, closing_balance, difference (currency units to the cent) and currency, sorted by entity, account and date; empty when there are no bank accounts.
         Typed form: BankReconRow.from_frame(the frame), one frozen model per row.
 
     Raises:
-        FrameError: a column is missing, a payment direction is neither incoming nor outgoing, or a date cannot be read.
+        FrameError: a column is missing, a payment direction is neither incoming nor outgoing, a date cannot be read, or an account or an account and date is listed twice.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -442,6 +442,11 @@ def bank_reconciliation(bank_balance: pd.DataFrame, payment: pd.DataFrame, bank_
     _need(bank_account, ["le_key", "bank_account", "gl_key"], "finance.bank_account")
     _need(opening_balance_item, ["le_key", "gl_key", "amount"], "finance.opening_balance_item")
     bb = _days(bank_balance, ["balance_date"], "finance.bank_balance")
+    if bb.duplicated(["le_key", "bank_account", "balance_date"]).any():
+        row = bb[bb.duplicated(["le_key", "bank_account", "balance_date"])].iloc[0]
+        raise FrameError(f"finance.bank_balance repeats the account {row['bank_account']} on {row['balance_date']:%Y-%m-%d}; there is one row per account and date. Load the table again without overlapping pages")
+    if bank_account.duplicated(["le_key", "bank_account"]).any():
+        raise FrameError(f"finance.bank_account lists the account {bank_account[bank_account.duplicated(['le_key', 'bank_account'])].iloc[0]['bank_account']} twice; there is one row per account")
     pay = _days(payment[["bank_account", "payment_date", "direction", "amount"]], ["payment_date"], "finance.payment")
     if not set(pay["direction"]) <= {"incoming", "outgoing"}:
         raise FrameError(f"payment direction other than incoming or outgoing: {sorted(set(pay['direction']) - {'incoming', 'outgoing'})}")
@@ -457,7 +462,7 @@ def bank_reconciliation(bank_balance: pd.DataFrame, payment: pd.DataFrame, bank_
                                  "closing_balance": x["closing_balance"].to_numpy(), "difference": (computed - _cents(x["closing_balance"])) / 100.0, "currency": x["currency"].to_numpy()}))
     if not out:
         return pd.DataFrame(columns=["le_key", "bank_account", "balance_date", "computed_balance", "closing_balance", "difference", "currency"])
-    return pd.concat(out, ignore_index=True)
+    return pd.concat(out, ignore_index=True).sort_values(["le_key", "bank_account", "balance_date"], kind="stable").reset_index(drop=True)
 
 
 @staged(id=f"{_PLAN_MODULE}.intercompany_agreement", sources=("finance.intercompany.ic_type", "finance.intercompany.document_date", "finance.intercompany.creditor_amount", "finance.intercompany.creditor_currency", "finance.intercompany.debtor_amount", "finance.intercompany.currency", "finance.intercompany.difference_dkk", "finance.intercompany.matched", "finance.intercompany_balance.period", "finance.intercompany_balance.balance_type", "finance.intercompany_balance.creditor_le_key", "finance.intercompany_balance.debtor_le_key", "finance.intercompany_balance.creditor_balance", "finance.intercompany_balance.creditor_currency", "finance.intercompany_balance.debtor_balance", "finance.intercompany_balance.debtor_currency", "finance.intercompany_balance.difference_dkk", "finance.intercompany_balance.agrees"),

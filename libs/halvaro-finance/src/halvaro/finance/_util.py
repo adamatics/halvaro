@@ -17,6 +17,13 @@ def _need(frame: pd.DataFrame, columns: Sequence[str], what: str) -> None:
         raise FrameError(f"{what} frame lacks column(s) {', '.join(missing)}; load the source columns without renaming them")
 
 
+def _unique(frame: pd.DataFrame, column: str, what: str) -> None:
+    """One row per key: a key that repeats (pages that overlapped, a table read twice) would count a payment against each of its rows, so it is refused and named."""
+    twice = frame[column][frame[column].duplicated()]
+    if len(twice):
+        raise FrameError(f"{what} repeats {column} {twice.iloc[0]!r} ({len(twice)} repeated rows); there is one row per key. Load the table again without overlapping pages or drop the repeated rows")
+
+
 def _numeric(frame: pd.DataFrame, columns: Sequence[str], what: str, *, allow_null: Sequence[str] = ()) -> None:
     """The columns hold numbers (text that reads as a number, as astype(float) takes it, passes); another value raises FrameError naming the column and the value. A null passes only in a column of allow_null, else it is reported as a null."""
     for c in columns:

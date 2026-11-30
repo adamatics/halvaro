@@ -22,7 +22,7 @@ Envelope whose value is a DataFrame with period, gl_key, le01_movement_dkk, le02
 
 ## Raises
 
-FrameError: a column is missing, an amount_dkk is null, or the lines name an entity other than LE-01 and LE-02.
+FrameError: a column is missing, an amount_dkk is null, a consolidation entry repeats its year, period and number, or the lines name an entity other than LE-01 and LE-02.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

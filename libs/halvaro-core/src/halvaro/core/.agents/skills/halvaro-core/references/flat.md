@@ -19,7 +19,7 @@ str: the period YYYY-MM, with the year carried over.
 
 ## Raises
 
-PeriodError: the text is not a period of the form YYYY-MM, or the result is outside the years 0001 to 9999.
+PeriodError: the text is not a period of the form YYYY-MM, n is not a whole number, or the result is outside the years 0001 to 9999.
 
 ## Example
 
@@ -58,6 +58,7 @@ datetime.date: the n-th working day on or after start.
 ## Raises
 
 FrameError: n is less than 1.
+PeriodError: start is not a date.
 UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 
 ## Example
@@ -73,6 +74,51 @@ UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 ## Facts and sources
 
 Facts (read with `halvaro.core.fact(id)`; values and status are not repeated here): `legal.public_holidays.DK_store_bededag_abolished_from`, `legal.public_holidays.DE_reformationstag_from`.
+
+Source columns: none (inputs are passed in).
+
+# api_data_date
+
+```python
+api_data_date(client: Any, *, attempts: int = 3, sleep: Callable[[float], None] = <built-in function sleep>) -> dt.date
+```
+
+Use this when you need the data date of the release behind an API (the "now" of its data), which every Halvaro API sends in the header X-Data-Date.
+
+Rule: one call to /health, with the retry rule of load_api_table. The header is left out by the service while its database cannot be reached, so a missing header is an ApiUnavailable error, not a guess. The API sends the date only: the other columns of data_release (release, generated_at, seed, increment) are not available through an API.
+
+## Args
+
+client: An object with get(path, params=...), as for load_api_table.
+attempts: The most calls (1 means no retry).
+sleep: The function that waits between two attempts.
+
+## Returns
+
+datetime.date: the data date.
+
+## Raises
+
+ApiUnavailable: no header, or 429, 502, 503, 504 on every attempt.
+ApiTruncated: the header is not a date.
+ApiRefused: 401 or 403.
+
+## Example
+
+```python
+>>> from halvaro.core import api_data_date
+>>> class Client:
+...     def get(self, path, params=None):
+...         class R:
+...             status_code, headers = 200, {"X-Data-Date": "2026-11-30"}
+...         return R()
+>>> api_data_date(Client())
+datetime.date(2026, 11, 30)
+```
+
+## Facts and sources
+
+Facts (read with `halvaro.core.fact(id)`; values and status are not repeated here): none.
 
 Source columns: none (inputs are passed in).
 
@@ -573,11 +619,11 @@ combine_status(statuses: Iterable[str]) -> str
 
 Use this when a result rests on several facts and needs one status for its envelope.
 
-Rule: VERIFY beats verified, synthetic is kept next to it, and both are reported. A proposed fact counts as VERIFY because the owner has not decided it. Without any fact the status is ok.
+Rule: VERIFY beats verified, synthetic is kept next to it, and both are reported. A proposed fact counts as VERIFY because the owner has not decided it. Without any fact the status is ok. The statuses of results can be combined again: "VERIFY+synthetic" counts as VERIFY and synthetic, the letter case does not matter, and one text instead of a list is one status (not its letters).
 
 ## Args
 
-statuses: The statuses of the facts the result used (verified, VERIFY, synthetic or proposed).
+statuses: The statuses of the facts the result used (verified, VERIFY, synthetic or proposed), or the statuses of results (ok, synthetic, VERIFY, VERIFY+synthetic).
 
 ## Returns
 
@@ -660,6 +706,7 @@ The converted cents, of the shape of the input.
 ## Raises
 
 BasisError: the basis is not available (the daily basis needs a rate frame), or a currency has no rate on the basis.
+FrameError: the cents hold a null or an infinite value.
 
 ## Example
 
@@ -1149,6 +1196,7 @@ bool: True on a working day, False on a weekend or a public holiday.
 
 ## Raises
 
+PeriodError: day is not a date (a date, a Timestamp or a text YYYY-MM-DD is).
 UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 
 ## Example
@@ -1250,6 +1298,130 @@ FrameError: x or y is a scalar or a text and not a list, array or Series, x hold
 >>> from halvaro.core import line_with_gaps
 >>> line_with_gaps([1, 2, 3, 6, 7], [10, 20, 30, 60, 70]).to_dict("list")
 {'x': [1.0, 2.0, 3.0, 4.5, 6.0, 7.0], 'y': [10.0, 20.0, 30.0, nan, 60.0, 70.0]}
+```
+
+## Facts and sources
+
+Facts (read with `halvaro.core.fact(id)`; values and status are not repeated here): none.
+
+Source columns: none (inputs are passed in).
+
+# load_api_records
+
+```python
+load_api_records(client: Any, path: str, keys: Iterable[str], *, columns: Sequence[str] | None = None, dates: Iterable[str] = (), table: str | None = None, attempts: int = 3, sleep: Callable[[float], None] = <built-in function sleep>, spec: Mapping[str, Any] | None = None) -> pd.DataFrame
+```
+
+Use this when you need a frame from an operation that gives one record by key (GET /teams/{key}), one row for each key in the order of the keys.
+
+Rule: the same retry rule, restricted columns and column rules as load_api_table. A key that the API does not know is an ApiNotFound error that names the key: the frame never has fewer rows than keys. No keys give an empty frame that has the columns. The API has no list of such a table, so the caller takes the keys from the frames it has (the team keys of the employment terms).
+
+## Args
+
+client: An object with get(path, params=...), as for load_api_table.
+path: The path with {key}, for example /teams/{key}.
+keys: The keys, one call each.
+columns: The columns of the frame, as for load_api_table.
+dates: The columns to turn into datetime.date.
+table: The source table whose snapshot columns and restricted columns are used.
+attempts: The most calls per key (1 means no retry).
+sleep: The function that waits between two attempts.
+spec: The OpenAPI document of the API, as for load_api_table: the columns get the types of the release.
+
+## Returns
+
+pandas.DataFrame: one row per key, in the order of the keys.
+
+## Raises
+
+ApiNotFound: a key is unknown to the API.
+ApiBadRequest: 400 or 422, or a wrong option of the loader.
+ApiRefused: 401 or 403.
+ApiUnavailable: 429, 502, 503 or 504 on every attempt.
+ApiTruncated: an answer is not one record.
+RestrictedColumnRefusal: the answer holds a restricted column of `table`, or one was asked for.
+FrameError: a record lacks one of the columns.
+
+## Example
+
+```python
+>>> from halvaro.core import load_api_records
+>>> class Client:
+...     def get(self, path, params=None):
+...         class R:
+...             status_code, headers = 200, {}
+...             def json(self_):
+...                 return {"team_key": path.rsplit("/", 1)[1], "name": "Team"}
+...         return R()
+>>> load_api_records(Client(), "/teams/{key}", ["TEAM-001", "TEAM-002"], columns=["team_key", "name"])["team_key"].tolist()
+['TEAM-001', 'TEAM-002']
+```
+
+## Facts and sources
+
+Facts (read with `halvaro.core.fact(id)`; values and status are not repeated here): none.
+
+Source columns: none (inputs are passed in).
+
+# load_api_table
+
+```python
+load_api_table(client: Any, path: str, params: Mapping[str, Any] | None = None, *, columns: Sequence[str] | None = None, dates: Iterable[str] = (), table: str | None = None, keys: Iterable[str] | None = None, limit: int = 200, max_pages: int = 1000, attempts: int = 3, sleep: Callable[[float], None] = <built-in function sleep>, paged: bool = True, spec: Mapping[str, Any] | None = None, sweep: Mapping[str, Iterable[Any]] | None = None) -> pd.DataFrame
+```
+
+Use this when you need a frame with every row of a list operation of a Halvaro API, in the order of the API and with the column names of the source.
+
+Rule: pages of `limit` rows are read by next_cursor until it is null. The order is the one of the API (the key of the list, so the same on every call). A call is tried again only after 429, 502, 503, 504 or no answer at all (a refused connection, a timeout), after a wait of 0.5 s that doubles to at most 30 s (a Retry-After header is honoured up to 30 s); any other answer is final. An answer that does not follow the page contract (no items, a cursor that does not move, a short page that still has a cursor, more than max_pages pages) is an ApiTruncated error, not a smaller frame. A list with no rows gives an empty frame that has the columns, all of type object (never float64, which a merge with a text key refuses). The frame holds no time of the load. With keys, the list of each key is read in the order of the keys and the rows are put one after the other (the lists of a person: /employees/{key}/terms).
+
+## Args
+
+client: An object with get(path, params=...) that returns a response with status_code, json() and headers (httpx.Client and starlette's TestClient both do). The base address and the token are the client's.
+path: The list path, for example /employees, or a path with {key} when keys are given.
+params: Filters of the list (for example from and to); limit and cursor are set by the loader.
+columns: The columns of the frame, in order; a column the API did not return is a FrameError, a column the API returned and is not named is left out. Default: the columns of `table` in the snapshot without the restricted ones, in the order of the API (the order of the source; an empty answer has the order of the document when `spec` is given, else the sorted order of the snapshot), or the keys of the first row.
+dates: The columns to turn from text into datetime.date (an empty value becomes None).
+table: The source table (hr.employee) whose snapshot columns give the default columns and whose restricted columns must not be in the answer.
+keys: Keys to put into {key} of the path, one list per key.
+limit: Rows per page, 1 to 200.
+max_pages: The most pages to read for one path before the loader gives up.
+attempts: The most calls per page (1 means no retry).
+sleep: The function that waits between two attempts (time.sleep; a test passes a recorder).
+paged: False for an operation that answers all its rows in one answer without a cursor (a report such as /pay-statistics): one call, limit and cursor are not sent and the fields other than items are left out.
+spec: The OpenAPI document of the API (the service gives it at /openapi.yaml; read it with yaml.safe_load). With it the columns get the types of the release (int64, Int64 where a column has a null, float32 for a 32 bit column, boolean, date, timestamp without zone), and a filter the document does not declare is an ApiBadRequest before any call (the service would ignore it and answer the whole list). Without it the values stay as the JSON has them, apart from `dates`.
+sweep: One filter and its values, for example {"status": ["open", "received"]}: the list is read once for each value and the frames are put one after the other in the order of the values. Use it where the API has a default filter that hides rows (the open orders only). Not with a filter that is also in params.
+
+## Returns
+
+pandas.DataFrame: one row per item, the columns as asked, a fresh RangeIndex.
+
+## Raises
+
+ApiNotFound: 404, naming the path and the filters (with keys: the key that is unknown).
+ApiBadRequest: 400 or 422, with the code and the advice of the API; also a wrong option of the loader, or, with spec, a filter or a path the document does not have.
+ApiRefused: 401 or 403, or a redirect to a sign-in page.
+ApiUnavailable: 429, 502, 503 or 504 on every attempt.
+ApiTruncated: the answer is not a page (or, with paged False, has no list in items), the paging does not end, a page has more than 1000 rows, or a page comes twice.
+RestrictedColumnRefusal: the answer holds a restricted column of `table`, or one was asked for.
+FrameError: an item lacks one of the columns, or a date column does not hold dates.
+
+## Example
+
+```python
+>>> from halvaro.core import load_api_table
+>>> class Client:
+...     rows = [{"emp_key": f"EMP-00000{i}", "hire_date": "2020-01-0%d" % i} for i in range(1, 6)]
+...     def get(self, path, params=None):
+...         start = int(params["cursor"].split("-")[1]) if "cursor" in params else 0
+...         page = self.rows[start:start + params["limit"]]
+...         more = start + params["limit"] < len(self.rows)
+...         class R:
+...             status_code, headers = 200, {}
+...             def json(self_):
+...                 return {"items": page, "next_cursor": page[-1]["emp_key"] if more else None}
+...         return R()
+>>> frame = load_api_table(Client(), "/employees", columns=["emp_key", "hire_date"], dates=["hire_date"], limit=2)
+>>> frame["emp_key"].tolist()[-1], str(frame["hire_date"].iloc[0])
+('EMP-000005', '2020-01-01')
 ```
 
 ## Facts and sources
@@ -1522,6 +1694,7 @@ pandas.DataFrame: one row per row of persons, in that order, with the columns pe
 
 ## Raises
 
+PeriodError: start or end is not a date.
 FrameError: persons lacks the person key or the region column, leave lacks the person key, start or end, end is before start, or a leave record that is read has a null start or end.
 UnknownRegion: a region in persons is none of DK, DE-HH and DE-NI.
 KeyError: leave_types is given but leave has no leave_type column.
@@ -1791,7 +1964,7 @@ rdiv(a: Any, b: int) -> Any
 
 Use this when you divide whole cents by a whole number and the result must be whole cents too.
 
-Rule: integer division rounded half away from zero, so 7 divided by 2 is 4 and minus 7 divided by 2 is minus 4. The divisor should be positive; this is not checked, so a zero divisor gives 0 with a numpy warning.
+Rule: integer division rounded half away from zero, so 7 divided by 2 is 4 and minus 7 divided by 2 is minus 4. The divisor must be a positive whole number; zero or less is refused.
 
 ## Args
 
@@ -1805,6 +1978,7 @@ The quotient as whole numbers, of the shape of a.
 ## Raises
 
 ValueError: a is a text or cannot be converted to numbers (the error of numpy when it converts the values).
+FrameError: b is zero or less, or a contains a null or an infinite value.
 
 ## Example
 
@@ -1955,12 +2129,12 @@ require_columns(context: Context, columns: Sequence[str]) -> None
 
 Use this when a function reads columns that are restricted (pay, birth date) and must refuse a session that may not read them.
 
-Rule: only the columns that the data dictionary lists as restricted count. When the context has restricted access nothing happens.
+Rule: only the columns that the data dictionary lists as restricted count; a short name (base_salary, in any letter case) counts as the restricted column of that name. When the context has restricted access nothing happens.
 
 ## Args
 
 context: The caller (stage, role and whether restricted columns may be read).
-columns: Column ids of the form source.table.column, for example "hr.employment_term.base_salary".
+columns: Column ids of the form source.table.column, for example "hr.employment_term.base_salary"; the short name of a restricted column is read as that column.
 
 ## Returns
 
@@ -2324,7 +2498,7 @@ strip_restricted(frame: pd.DataFrame, context: Context) -> pd.DataFrame
 
 Use this when you have a frame and must remove the restricted columns (pay, birth date) before a session that may not read them sees it.
 
-Rule: when the context has restricted access the frame is returned as it is. Otherwise every column whose header, read after its last dot, equals the bare name of a restricted column of the data dictionary is dropped, so a qualified header such as 'table.column' or the full 'source.table.column' id cannot carry it past the guard. Other columns, their order and the rows are kept.
+Rule: when the context has restricted access the frame is returned as it is. Otherwise every column whose header, read after its last dot, equals the bare name of a restricted column of the data dictionary (in any letter case, blanks around it ignored) is dropped, so a qualified header such as 'table.column' or the full 'source.table.column' id cannot carry it past the guard. Other columns, their order and the rows are kept.
 
 ## Args
 
@@ -2615,6 +2789,7 @@ int: the number of working days in [start, end].
 
 ## Raises
 
+PeriodError: start or end is not a date (a date, a Timestamp or a text YYYY-MM-DD is).
 UnknownRegion: the region is none of DK, DE-HH and DE-NI, also for an empty range.
 
 ## Example

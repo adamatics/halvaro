@@ -1,0 +1,8 @@
+# Golden error case of halvaro-core.add_months: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: add_months
+why: a number of months that is not whole
+args:
+- 2026-01
+- 1.5
+raises: PeriodError
+message: add_months takes a whole number of months, not 1.5

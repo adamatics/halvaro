@@ -185,3 +185,43 @@ changes:
     before: An interval of the wrong type (a timedelta with numeric x, a number with datetime x), x holding text and a scalar x or y gave a TypeError from numpy or pandas.
     after: Each raises FrameError that names the argument and the value found. Series of numbers or dates with an interval of the right type give the same rows as before.
     class: correction
+  - id: BC-024
+    date: 2026-11-29
+    functions: [halvaro.core.money.rdiv, halvaro.core.money.convert]
+    facts: []
+    kb: []
+    before: A null, a NaN or an infinite value in the cents went through the cast to 64 bit integers and came out as 0 (or as the smallest integer on other platforms), so a missing amount became money.
+    after: A null (None, NaN, pd.NA), a NaN or an infinite value raises FrameError that counts them; whole numbers in any integer container give the same cents as before. Same rule as to_cents (BC-003).
+    class: correction
+  - id: BC-025
+    date: 2026-11-29
+    functions: [halvaro.core.calendar.is_working_day, halvaro.core.calendar.working_days, halvaro.core.calendar.add_working_days, halvaro.core.calendar.net_working_days, halvaro.core.periods.add_months, halvaro.core.periods.period_of]
+    facts: []
+    kb: []
+    before: A text date (the form an API sends), a null date or a datetime with a time of day gave AttributeError, TypeError or a wrong count (working_days of 1 December 23:00 to 2 December 01:00 gave 1); add_months with a number of months that was not whole and period_of of NaT gave a ValueError about a format code.
+    after: A date, a datetime or Timestamp (time of day dropped) or a text YYYY-MM-DD is read as a date, and anything else raises PeriodError that names the value; add_months and period_of raise PeriodError for a non whole number of months and for NaT. Dates that worked before give the same results.
+    class: correction
+  - id: BC-026
+    date: 2026-11-29
+    functions: [halvaro.core.access.require_columns, halvaro.core.access.strip_restricted]
+    facts: []
+    kb: []
+    before: require_columns let the short name of a restricted column (base_salary, as an API names it) pass without a refusal, and strip_restricted kept a restricted column written in other letter case (BASE_SALARY) or with blanks around the name.
+    after: require_columns refuses the short name of a restricted column in any letter case, and strip_restricted drops it. Full ids and every other column behave as before.
+    class: correction
+  - id: BC-027
+    date: 2026-11-29
+    functions: [halvaro.core.facts.combine_status]
+    facts: []
+    kb: []
+    before: 'The status of a result that is itself a combination (VERIFY+synthetic, the output of this function) was ignored, so combining it with ok gave ok and the VERIFY marker was lost; verify in lower or mixed case gave ok; one text instead of a list was read letter by letter and gave ok.'
+    after: 'VERIFY+synthetic counts as VERIFY and synthetic, the case of the text does not matter, and a single text is one status. A text that is none of the statuses is still ignored. Lists of verified, VERIFY, synthetic and proposed give the same result as before.'
+    class: correction
+  - id: BC-028
+    date: 2026-11-29
+    functions: [halvaro.core.keys.check_key_column]
+    facts: []
+    kb: []
+    before: A Series or another object instead of a frame gave AttributeError ('Series' object has no attribute 'columns').
+    after: It raises FrameError that names the type it got and says to pass the frame and the column name. A frame behaves as before.
+    class: correction

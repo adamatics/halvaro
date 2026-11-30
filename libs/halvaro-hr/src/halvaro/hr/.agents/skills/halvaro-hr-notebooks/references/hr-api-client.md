@@ -10,9 +10,15 @@ Notebook `notebooks/hr-api-client.ipynb` of halvaro-hr, as text without outputs.
 |---|---|---|
 | `holiday_balance` | you need the holiday balance of one person in one holiday year at the end of a month. | [holiday_balance](../../halvaro-hr-holiday/references/holiday_balance.md) |
 
+## Also uses (other libraries)
+
+| Library | Functions |
+|---|---|
+| halvaro-core | `working_days` |
+
 ## Steps
 
-An app that needs HR data asks the HR API for the rows and uses the libraries for the rules. Two operations are shown: the leave records of a person, and the holiday balance, which the API computes with `holiday_balance` of halvaro-hr. The notebook has no network: the responses are synthetic ones that follow the API contract (the keys are made up; a test of the repository checks them against the OpenAPI document), served by `httpx.MockTransport`. In an app the address and the token come from the environment; the libraries never read them, and the token here is a placeholder.
+An app that needs HR data asks the HR API for the rows and uses the libraries for the rules. Two operations are shown: the leave records of a person, and the holiday balance, which the API computes with `holiday_balance` of halvaro-hr. The app counts the working days of a leave record with `working_days` of halvaro-core. The notebook has no network: the responses are synthetic ones that follow the API contract (the keys are made up; a test of the repository checks them against the OpenAPI document), served by `httpx.MockTransport`. In an app the address and the token come from the environment; the libraries never read them, and the token here is a placeholder.
 
 ```python
 import datetime as dt

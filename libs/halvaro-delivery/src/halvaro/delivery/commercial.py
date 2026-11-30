@@ -22,6 +22,15 @@ _TIER_ORDER = ("anchor", "key", "standard", "occasional")
 _DECIDED = ("won", "lost")
 
 
+def _number(frame: pd.DataFrame, column: str, what: str) -> None:
+    """A column of text that is no number is a FrameError that names it (a number written as text is read as before)."""
+    v = frame[column]
+    if v.dtype == object or pd.api.types.is_string_dtype(v):
+        bad = v.notna() & pd.to_numeric(v, errors="coerce").isna()
+        if bad.any():
+            raise FrameError(f"{what}.{column} holds a value that is not a number, for example {str(v[bad].iloc[0])!r}")
+
+
 def _need(frame: pd.DataFrame, columns: Sequence[str], what: str, keys: Sequence[str] = ()) -> None:
     if not isinstance(frame, pd.DataFrame):
         raise FrameError(f"{what} must be a DataFrame, not {type(frame).__name__}")
@@ -82,7 +91,7 @@ def open_tenders(opportunity: pd.DataFrame, as_of: DateLike, stage_history: pd.D
     opportunity = opportunity.reset_index(drop=True)
     if opportunity["is_open"].isna().any():
         raise FrameError("crm.opportunity.is_open has nulls")
-    created = pd.to_datetime(opportunity["created_date"]).dt.normalize()
+    created = _days(opportunity["created_date"], "created_date").dt.normalize()
     bd = _days(opportunity["bid_deadline"], "bid_deadline")
     if stage_history is not None:
         _need(stage_history, ["opp_key", "stage", "entered_date"], "crm.opportunity_stage_history")
@@ -104,7 +113,7 @@ def open_tenders(opportunity: pd.DataFrame, as_of: DateLike, stage_history: pd.D
         asof_exact=exact, bid_deadline=bd, days_to_deadline=(bd - d).dt.days, deadline_passed=(bd < d).where(bd.notna(), cast(Any, None)), requirements=x["requirements"], carbon_limit_kgco2e_per_m=x["carbon_limit_kgco2e_per_m"])
     out = out[["opp_key", "name", "cus_key", "stage", "asof_exact", "project_type", "country", "soil_class", "route_length_m", "zone_key", "bid_deadline", "days_to_deadline", "deadline_passed", "requirements",
                "carbon_limit_kgco2e_per_m"]]
-    return out.sort_values(["bid_deadline", "opp_key"], na_position="last").reset_index(drop=True)
+    return cast(pd.DataFrame, out.sort_values(["bid_deadline", "opp_key"], na_position="last").reset_index(drop=True))
 
 
 @staged(sources=_OPP, oracle="py:tests/test_crm.py::test_story_tenders")
@@ -142,8 +151,12 @@ def tender_profile(opportunity: pd.DataFrame, opp_key: str) -> pd.Series:
     if r.empty:
         raise FrameError(f"opportunity {opp_key} is not in crm.opportunity")
     r = cast(Any, r.iloc[0])
+    try:
+        deadline = pd.Timestamp(r["bid_deadline"]) if pd.notna(r["bid_deadline"]) else pd.NaT
+    except (ValueError, TypeError, OverflowError) as e:
+        raise FrameError(f"crm.opportunity.bid_deadline of {opp_key} holds a value that is not a date: {e}") from None
     return pd.Series({"opp_key": r["opp_key"], "cus_key": r["cus_key"], "type": r["project_type"], "country": r["country"], "soil_class": r["soil_class"], "route_length_m": r["route_length_m"],
-                      "bid_deadline": pd.Timestamp(r["bid_deadline"]) if pd.notna(r["bid_deadline"]) else pd.NaT})
+                      "bid_deadline": deadline})
 
 
 @staged(sources=("crm.opportunity.opp_key", "crm.opportunity.cus_key", "crm.opportunity.carbon_limit_kgco2e_per_m", "crm.opportunity.route_length_m"), oracle="py:tests/test_crm.py::test_story_tenders")
@@ -174,8 +187,9 @@ def customer_carbon_limit(opportunity: pd.DataFrame) -> pd.DataFrame:
         >>> r["opp_key"].tolist(), r["carbon_limit_kgco2e_per_m"].tolist()
         (['OPP-900001'], [80.0])"""
     _need(opportunity, ["opp_key", "cus_key", "carbon_limit_kgco2e_per_m", "route_length_m"], "crm.opportunity", keys=("opp_key",))
+    _number(opportunity, "carbon_limit_kgco2e_per_m", "crm.opportunity")
     x = opportunity[opportunity["carbon_limit_kgco2e_per_m"].notna()]
-    if (x["carbon_limit_kgco2e_per_m"] <= 0).any():
+    if (pd.to_numeric(x["carbon_limit_kgco2e_per_m"]) <= 0).any():
         raise FrameError("a carbon limit must be above zero")
     if x["cus_key"].isna().any():
         raise FrameError("a carbon limit on an opportunity without a customer")

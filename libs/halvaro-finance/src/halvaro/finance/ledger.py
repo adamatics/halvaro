@@ -423,7 +423,7 @@ def roll_retained_earnings(trial_balance: pd.DataFrame, gl_account: pd.DataFrame
         Envelope whose value is the input plus rolled_opening_balance, rolled_closing_balance and rolled_closing_balance_dkk, sorted by entity, period and account.
 
     Raises:
-        FrameError: a column is missing, the retained earnings account is not a balance sheet account of gl_account, or the retained earnings opening balance jumps at a fiscal year start (the table already carries the results).
+        FrameError: a column is missing, a trial balance row is repeated for an entity, period and account, the retained earnings account is not a balance sheet account of gl_account, or the retained earnings opening balance jumps at a fiscal year start (the table already carries the results).
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -439,6 +439,8 @@ def roll_retained_earnings(trial_balance: pd.DataFrame, gl_account: pd.DataFrame
         [['2026-12', 0.0], ['2027-01', -100.0]]
     """
     _need(trial_balance, ["le_key", "period", "gl_key", "opening_balance", "closing_balance", "closing_balance_dkk"], "finance.trial_balance")
+    if trial_balance.duplicated(["le_key", "period", "gl_key"]).any():
+        raise FrameError("finance.trial_balance has more than one row for an entity, period and account; there is one row per key. Load the table again without overlapping pages")
     _need(gl_account, ["gl_key", "statement"], "finance.gl_account")
     start, f = _fy_start()
     st = gl_account.set_index("gl_key")["statement"]

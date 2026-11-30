@@ -265,6 +265,9 @@ def peak_load(zone_series: pd.DataFrame, sensor: pd.DataFrame, weather_observati
         sup = sm[sm["quality_flag"] == "ok"].set_index(["sns_key", "ts"])["value"]
         if sup.index.duplicated().any():
             raise FrameError("the supply frame has more than one sample for a sensor and time")
+    missing_sensors = sorted(set(z["sns_key"]) - set(sensor["sns_key"]))
+    if missing_sensors:
+        raise FrameError(f"{len(missing_sensors)} sensors of the series are not in telemetry.sensor (for example {missing_sensors[0]})")
     srow = sensor.set_index("sns_key")
     rows = []
     key: Any

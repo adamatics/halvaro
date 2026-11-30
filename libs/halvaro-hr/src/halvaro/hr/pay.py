@@ -13,6 +13,7 @@ from halvaro.core.registry import function
 
 from ._guard import stage_check
 from .certs import _check_education
+from .org import _unique_key
 
 PAY = "base_salary"
 PAY_ID = "hr.employment_term.base_salary"
@@ -81,10 +82,13 @@ def pay_frame(employee: pd.DataFrame, term: pd.DataFrame, team: pd.DataFrame, gr
     """
     require_columns(context, [PAY_ID])
     if PAY not in term.columns:
-        raise RestrictedColumnRefusal(PAY_ID, context.role, context.stage)
+        raise RestrictedColumnRefusal(PAY_ID, context.role, context.stage, absent=True)      # require_columns passed: the role may read pay, the frame (an API frame) does not hold it
     _need(term, ["emp_key", "valid_from", "valid_to", "team_key", "grade_key", "fte", "currency"], "hr.employment_term")
     _need(employee, ["emp_key", "gender", "hire_date", "legal_entity_key"], "hr.employee")
     _need(grade, ["gra_key", "level", "band_min_dkk", "band_max_dkk", "band_min_eur", "band_max_eur"], "hr.grade")
+    _unique_key(employee, "emp_key", "hr.employee")
+    _unique_key(team, "team_key", "hr.team")
+    _unique_key(grade, "gra_key", "hr.grade")
     valid = rows_on(term, as_of, key="emp_key")
     if not (valid["fte"] > 0).all() or not np.isfinite(valid[PAY].astype(float)).all():
         raise FrameError("hr.employment_term has a non-positive fte or a missing or non-finite base_salary on this date; the rate cannot be computed")

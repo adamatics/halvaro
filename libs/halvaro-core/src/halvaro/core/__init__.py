@@ -1,11 +1,12 @@
 """halvaro.core: shared foundation of the Halvaro Infra libraries. Importing this package does no I/O."""
-from . import access, calendar, errors, facts, format, frames, keys, money, org, periods, registry, testing, theme, violations
+from . import access, apiload, calendar, errors, facts, format, frames, keys, money, org, periods, registry, testing, theme, violations
 from ._version import __version__
 from .access import (Context, RestrictedAggregate, assert_aggregate, mark_aggregate, require_columns, require_sources, source_stage, stage_banner,
                      strip_restricted, visible_sources)
 from .calendar import (add_working_days, is_working_day, net_working_days, public_holidays, region_of, working_days)
 from .envelope import Envelope, make_envelope
-from .errors import (AggregateRefusal, AmbiguousKey, BasisError, FactNotFound, FrameError, FrameMissing, HalvaroError, KeyFormatError, PeriodError,
+from .apiload import api_data_date, load_api_records, load_api_table
+from .errors import (AggregateRefusal, AmbiguousKey, ApiBadRequest, ApiError, ApiNotFound, ApiRefused, ApiTruncated, ApiUnavailable, BasisError, FactNotFound, FrameError, FrameMissing, HalvaroError, KeyFormatError, PeriodError,
                      ProfileError, ReleaseMismatch, RestrictedColumnRefusal, StageRefusal, SumGuardError, UnknownRegion, UnmatchedKeys)
 from .facts import Fact, cfg, combine_status, fact
 from .format import format_money, format_number, format_percent
@@ -26,6 +27,7 @@ __all__ = [
     "snapshot_hash",
     "HalvaroError", "StageRefusal", "RestrictedColumnRefusal", "AmbiguousKey", "UnmatchedKeys", "KeyFormatError", "FrameError", "FrameMissing",
     "ReleaseMismatch", "SumGuardError", "UnknownRegion", "PeriodError", "FactNotFound", "ProfileError", "AggregateRefusal", "BasisError",
+    "ApiError", "ApiNotFound", "ApiBadRequest", "ApiRefused", "ApiUnavailable", "ApiTruncated", "load_api_table", "load_api_records", "api_data_date",
     "KeyParts", "MasterInfo", "LabelParts", "parse_key", "is_valid_key", "master_of", "column_prefixes", "check_key_column", "check_polymorphic",
     "parse_label", "table_key",
     "ReleaseInfo", "parse_period", "period_of", "month_start", "month_end", "add_months", "compare_periods", "period_range", "year_of", "rows_on",

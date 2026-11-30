@@ -49,7 +49,7 @@ def eliminations(consolidation_entry: pd.DataFrame, group_trial_balance: pd.Data
                  required_types: tuple[str, ...] = _REQUIRED) -> pd.DataFrame:
     """Use this when you need to check the consolidation entries of the group: that they are positive, balanced, between two different accounts, complete by type, and zero over a period.
 
-    Rule: every violation is listed. non_positive_amount: an amount that is not above zero. entry_unbalanced: a stored difference above tolerance. same_account: an entry that debits and credits the same account of the same entity. entry_type_missing: a type of required_types without an entry (PROPOSED investment, ic_loan, ic_trade_revenue). period_not_zero: with the group trial balance, the eliminations of a period that do not sum to zero within period_tolerance. The entries are not recomputed from the books of the entities.
+    Rule: every violation is listed. non_positive_amount: an amount that is not above zero. entry_unbalanced: a stored difference above tolerance. same_account: an entry that debits and credits the same account of the same entity. entry_value_missing: an entry whose amount or difference is null. entry_type_missing: a type of required_types without an entry (PROPOSED investment, ic_loan, ic_trade_revenue). period_not_zero: with the group trial balance, the eliminations of a period that do not sum to zero within period_tolerance. The entries are not recomputed from the books of the entities.
 
     Args:
         consolidation_entry: Frame finance-reporting.consolidation_entry with fiscal_year, period, entry_no, entry_type, basis, debit_le_key, debit_gl_key, credit_le_key, credit_gl_key, amount_dkk and difference_dkk, one row per year, period and entry number.
@@ -85,6 +85,8 @@ def eliminations(consolidation_entry: pd.DataFrame, group_trial_balance: pd.Data
         if isinstance(v, bool) or not isinstance(v, (int, float, np.number)) or not np.isfinite(v) or v < 0:
             raise FrameError(f"{name} must be zero or more")
     ce, rows = consolidation_entry, []
+    for r in ce[ce["amount_dkk"].isna() | ce["difference_dkk"].isna()].itertuples():
+        rows.append(("finance-reporting.consolidation_entry", f"{r.period} #{r.entry_no}", "entry_value_missing", "amount_dkk or difference_dkk is null"))
     for r in ce[ce["amount_dkk"] <= 0].itertuples():
         rows.append(("finance-reporting.consolidation_entry", f"{r.period} #{r.entry_no}", "non_positive_amount", f"amount {r.amount_dkk}"))
     for r in ce[ce["difference_dkk"].abs() > tolerance + 1e-9].itertuples():
@@ -168,7 +170,7 @@ def group_trial_balance(journal_line: pd.DataFrame, reporting_adjustment: pd.Dat
         Envelope whose value is a DataFrame with period, gl_key, le01_movement_dkk, le02_movement_dkk, adjustment_dkk, elimination_dkk and movement_dkk (their sum), sorted by period and account.
 
     Raises:
-        FrameError: a column is missing, an amount_dkk is null, or the lines name an entity other than LE-01 and LE-02.
+        FrameError: a column is missing, an amount_dkk is null, a consolidation entry repeats its year, period and number, or the lines name an entity other than LE-01 and LE-02.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -186,6 +188,8 @@ def group_trial_balance(journal_line: pd.DataFrame, reporting_adjustment: pd.Dat
     _need(journal_line, ["le_key", "period", "gl_key", "amount_dkk", "source"], "finance.journal_line")
     _need(reporting_adjustment, ["period", "gl_key", "debit_dkk", "credit_dkk"], "finance-reporting.reporting_adjustment")
     _need(consolidation_entry, list(_CE), "finance-reporting.consolidation_entry")
+    if consolidation_entry.duplicated(["fiscal_year", "period", "entry_no"]).any():
+        raise FrameError("finance-reporting.consolidation_entry has more than one row for a year, period and entry number")
     x = journal_line[~journal_line["source"].astype(str).isin(list(opening_sources))]
     if x["amount_dkk"].isna().any():
         raise FrameError("finance.journal_line has a null amount_dkk")
@@ -224,7 +228,7 @@ def translation_check(trial_balance: pd.DataFrame, *, month: int = 12, rate_tole
         Envelope whose value is a DataFrame with period, n_lines, sum_dkk, sum_recomputed_dkk, rounding_dkk (stored less recomputed) and max_line_rounding_dkk, one row per period of the month; empty when no EUR line is in that month.
 
     Raises:
-        FrameError: a column is missing, month is not a whole number from 1 to 12, eur_rate is not a positive number, or the EUR lines of a period are translated at a rate that differs from the fixed rate by more than rate_tolerance.
+        FrameError: a column is missing, a trial balance row is repeated for an entity, period and account, month is not a whole number from 1 to 12, eur_rate is not a positive number, or the EUR lines of a period are translated at a rate that differs from the fixed rate by more than rate_tolerance.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -241,6 +245,8 @@ def translation_check(trial_balance: pd.DataFrame, *, month: int = 12, rate_tole
         halvaro.core.errors.FrameError: month is a whole month number from 1 to 12
     """
     _need(trial_balance, ["le_key", "period", "gl_key", "closing_balance", "currency", "closing_balance_dkk"], "finance.trial_balance")
+    if trial_balance.duplicated(["le_key", "period", "gl_key"]).any():
+        raise FrameError("finance.trial_balance has more than one row for an entity, period and account; there is one row per key. Load the table again without overlapping pages")
     if isinstance(month, bool) or not isinstance(month, int) or not 1 <= month <= 12:
         raise FrameError("month is a whole month number from 1 to 12")
     rate, facts = _rate(eur_rate)

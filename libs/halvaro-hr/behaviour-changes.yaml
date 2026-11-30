@@ -68,3 +68,29 @@ changes:
     after: >-
       controlled_work_audit raises FrameError naming role_groups and the group. No result of a valid call changes.
     class: correction
+  - id: BC-HR-0006
+    date: 2026-11-29
+    functions:
+      - halvaro.hr.holiday.holiday_ledger
+      - halvaro.hr.holiday.accrual_expected
+    facts: []
+    kb: []
+    before: >-
+      holiday_ledger and accrual_expected with a holiday_accrual frame that has no rows and text columns (pd.DataFrame(columns=...), or an API answer without rows) raised a bare TypeError ("cumsum is not supported for object dtype"); a number written as text ("2.08") was not read as a number.
+    after: >-
+      The numeric columns are read as numbers (an empty frame gives an empty result, a text such as "2.08" is the number); a text that is no number raises FrameError naming the column. No result of a frame with numeric columns changes.
+    class: correction
+  - id: BC-HR-0007
+    date: 2026-11-29
+    functions:
+      - halvaro.hr.org.org_on
+      - halvaro.hr.org.headcount_on
+      - halvaro.hr.pay.pay_frame
+      - halvaro.hr.holiday.accrual_expected
+    facts: []
+    kb: []
+    before: >-
+      A key twice in a master frame (team, role, grade, department, site) or in the employee frame of accrual_expected raised a pandas MergeError or TypeError that does not name the table.
+    after: >-
+      FrameError that names the table, the key column, how many keys are twice and the first. No result of a valid call changes.
+    class: correction

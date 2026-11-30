@@ -21,7 +21,7 @@ Envelope whose value is the input plus rolled_opening_balance, rolled_closing_ba
 
 ## Raises
 
-FrameError: a column is missing, the retained earnings account is not a balance sheet account of gl_account, or the retained earnings opening balance jumps at a fiscal year start (the table already carries the results).
+FrameError: a column is missing, a trial balance row is repeated for an entity, period and account, the retained earnings account is not a balance sheet account of gl_account, or the retained earnings opening balance jumps at a fiscal year start (the table already carries the results).
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

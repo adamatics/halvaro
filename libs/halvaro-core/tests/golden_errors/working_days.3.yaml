@@ -1,0 +1,9 @@
+# Golden error case of halvaro-core.working_days: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: working_days
+why: a text that is not a date
+args:
+- 31-12-2026
+- 2027-01-05
+- DK
+raises: PeriodError
+message: start must be a date like 2026-01-31, got '31-12-2026'. Pass a datetime.date, a Timestamp or a text YYYY-MM-DD.

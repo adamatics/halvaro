@@ -1,6 +1,6 @@
 ---
 name: halvaro-core-notebooks
-description: Use when a task combines several functions of halvaro-core and a worked example in the order the domain does it helps: Money in cents, one currency per sum, one status per result; From a month to its working days.
+description: Use when a task combines several functions of halvaro-core and a worked example in the order the domain does it helps: Frames from an API: pages, retries and the error of every answer; Money in cents, one currency per sum, one status per result; From a month to its working days.
 ---
 # Notebooks of halvaro-core
 
@@ -13,5 +13,6 @@ A task asks for something that takes several functions in a fixed order. Read th
 ## Pages
 
 - `references/getting-started.md`
+- `references/api-loader-and-errors.md`
 - `references/money-sums-and-status.md`
 - `references/month-to-working-days.md`

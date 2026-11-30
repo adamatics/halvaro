@@ -24,6 +24,7 @@ A task parses or checks a key or a period, reads a legal or policy value as a fa
 |---|---|---|
 | [`add_months`](references/add_months.md) | Use this when you need the period a number of months after, or before, a period. | `str` |
 | [`add_working_days`](references/add_working_days.md) | Use this when you need the date that is a number of working days from a start date, the start date counting as the first when it is a working day. | `dt.date` |
+| [`api_data_date`](references/api_data_date.md) | Use this when you need the data date of the release behind an API (the "now" of its data), which every Halvaro API sends in the header X-Data-Date. | `dt.date` |
 | [`apply_theme`](references/apply_theme.md) | Use this when you need a chart to carry the colours and font of the light or dark theme. | `Any` |
 | [`asof_join`](references/asof_join.md) | Use this when you need to attach to each row the version of an effective dated table that was valid on the row's date. | `pd.DataFrame` |
 | [`asof_stable`](references/asof_stable.md) | Use this when you need to prove that a result as of a date does not change when a later data release is loaded, except for rows that an effective dated change may alter. | `bool` |
@@ -52,6 +53,8 @@ A task parses or checks a key or a period, reads a legal or policy value as a fa
 | [`is_working_day`](references/is_working_day.md) | Use this when you need to know whether a date is a working day in a region. | `bool` |
 | [`join_report`](references/join_report.md) | Use this when you join two frames on key columns and need the keys without a partner, classed as orphan, null_key or master_not_visible_at_stage. | `JoinResult` |
 | [`line_with_gaps`](references/line_with_gaps.md) | Use this when you need the points of a line with a null row inserted where the step to the next x is too large, so that a plot breaks there instead of joining across the gap. | `pd.DataFrame` |
+| [`load_api_records`](references/load_api_records.md) | Use this when you need a frame from an operation that gives one record by key (GET /teams/{key}), one row for each key in the order of the keys. | `pd.DataFrame` |
+| [`load_api_table`](references/load_api_table.md) | Use this when you need a frame with every row of a list operation of a Halvaro API, in the order of the API and with the column names of the source. | `pd.DataFrame` |
 | [`loader_contract`](references/loader_contract.md) | Use this when you need to check that an app loader (SQL or API) keeps the loading contract, and get the problems as text. | `list[str]` |
 | [`map_label`](references/map_label.md) | Use this when you need the label of a map: 'synthetic data' and the basemap attribution, because the networks drawn on the map are fictional (visualisations.md). | `str` |
 | [`mark_aggregate`](references/mark_aggregate.md) | Use this when you have checked an aggregate of a restricted measure and want to hand it on marked as safe to show. | `RestrictedAggregate` |

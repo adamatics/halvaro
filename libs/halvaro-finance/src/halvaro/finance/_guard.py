@@ -5,11 +5,14 @@ import functools
 import inspect
 from typing import Any, Callable, Sequence, TypeVar
 
-from halvaro.core import Context, FrameError, require_sources
+import pandas as pd
+from halvaro.core import Context, FrameError, HalvaroError, require_sources
 from halvaro.core.registry import function
 
 
 F = TypeVar("F", bound=Callable[..., Any])
+# what pandas, numpy and python raise when a column holds text, a null or a type that does not fit (a frame from JSON or CSV): the caller gets a FrameError that names the function
+_DATA_ERRORS = (TypeError, ValueError, KeyError, IndexError, AttributeError, pd.errors.InvalidIndexError)      # AttributeError: a value that is no Series or frame where one is meant (a tuple, a list)
 
 
 def _with_context(sig: inspect.Signature) -> inspect.Signature:
@@ -39,13 +42,21 @@ def staged(*, sources: Sequence[str], **meta: Any) -> Callable[[F], F]:
             raise TypeError(f"{fn.__name__} has a parameter called context; staged() adds it as a required keyword argument, rename yours")
         function(sources=sources, **{"parameters": own + ("context",), **meta})(fn)
         fid = fn.__halvaro__.id
+        bound = inspect.signature(fn)
 
         @functools.wraps(fn)
         def wrapper(*args: Any, context: Any, **kwargs: Any) -> Any:
             if not isinstance(context, Context):
                 raise FrameError(f"{fid} needs context= a halvaro.core.Context (stage and role of the session), not {type(context).__name__}")
             require_sources(context, names, function=fid)
-            return fn(*args, **kwargs)
+            bound.bind(*args, **kwargs)      # a wrong call (a missing or unknown argument) stays the TypeError of python
+            try:
+                return fn(*args, **kwargs)
+            except HalvaroError:
+                raise
+            except _DATA_ERRORS as e:
+                raise FrameError(f"{fid} cannot read a frame: {type(e).__name__}: {str(e)[:200]}. A column probably holds text, a null or a type that does not fit (numbers must be numbers, "
+                                 "the key columns of two frames must hold the same type); load the source columns without renaming them and check the dtypes") from e
 
         wrapper.__signature__ = _with_context(inspect.signature(fn))  # type: ignore[attr-defined]  # functools.wraps result has no __signature__ in typeshed
         return wrapper

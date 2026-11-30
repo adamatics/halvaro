@@ -17,6 +17,20 @@ def _arr(x: Any) -> npt.NDArray[Any]:
     return np.asarray(x)
 
 
+def _whole(x: Any, who: str) -> npt.NDArray[Any]:
+    """Whole cents as 64 bit integers; a null or an infinite value is refused (the cast would give 0 or the smallest integer, a missing amount turned into money)."""
+    arr = _arr(x)
+    if arr.dtype.kind in "fcO" or arr.dtype.kind == "m":
+        missing = np.asarray(pd.isna(arr)) if arr.dtype.kind in "fO" else np.zeros(arr.shape, dtype=bool)
+        if arr.dtype.kind == "f":
+            missing = missing | ~np.isfinite(arr)
+        elif arr.dtype.kind == "O":      # a float inside an object column can be infinite
+            missing = missing | np.array([isinstance(v, (float, np.floating)) and not np.isfinite(v) for v in arr.ravel()], dtype=bool).reshape(arr.shape)
+        if missing.any():
+            raise FrameError(f"{who} got {int(missing.sum())} null or infinite value(s); cents are whole numbers and a null has no cents. Drop or fill the nulls first")
+    return arr.astype(np.int64)
+
+
 @function(oracle="py:../libs/halvaro-core/tests/test_oracle_to_cents.py::test_to_cents_oracle_hand_worked_amounts_and_the_round_trip_with_from_cents")
 def to_cents(amount: Any) -> Any:
     """Use this when you need an amount as whole cents, so that sums and comparisons are exact.
@@ -87,7 +101,7 @@ def from_cents(cents: Any) -> Any:
 def rdiv(a: Any, b: int) -> Any:
     """Use this when you divide whole cents by a whole number and the result must be whole cents too.
 
-    Rule: integer division rounded half away from zero, so 7 divided by 2 is 4 and minus 7 divided by 2 is minus 4. The divisor should be positive; this is not checked, so a zero divisor gives 0 with a numpy warning.
+    Rule: integer division rounded half away from zero, so 7 divided by 2 is 4 and minus 7 divided by 2 is minus 4. The divisor must be a positive whole number; zero or less is refused.
 
     Args:
         a: The dividend, one whole number or an array of them.
@@ -98,16 +112,17 @@ def rdiv(a: Any, b: int) -> Any:
 
     Raises:
         ValueError: a is a text or cannot be converted to numbers (the error of numpy when it converts the values).
+        FrameError: b is zero or less, or a contains a null or an infinite value.
 
     Example:
         >>> from halvaro.core import rdiv
         >>> int(rdiv(7, 2)), int(rdiv(-7, 2)), int(rdiv(6, 4))
         (4, -4, 2)
     """
-    a = _arr(a).astype(np.int64)
     b = np.int64(b)
     if b <= 0:
         raise FrameError(f"rdiv divides by a positive whole number, not {int(b)}")
+    a = _whole(a, "rdiv")
     return np.sign(a) * ((2 * np.abs(a) + b) // (2 * b))
 
 
@@ -128,6 +143,7 @@ def convert(cents: Any, from_currency: str, to_currency: str, *, basis: str) -> 
 
     Raises:
         BasisError: the basis is not available (the daily basis needs a rate frame), or a currency has no rate on the basis.
+        FrameError: the cents hold a null or an infinite value.
 
     Example:
         >>> from halvaro.core import convert, fact
@@ -148,7 +164,7 @@ def convert(cents: Any, from_currency: str, to_currency: str, *, basis: str) -> 
     for c in (from_currency, to_currency):
         if c not in rates:
             raise BasisError(f"currency {c!r} has no rate on basis {basis!r}; known: {', '.join(sorted(rates))}")
-    c = _arr(cents).astype(np.int64)
+    c = _whole(cents, "convert")
     out = c if from_currency == to_currency else rdiv(c * rates[from_currency], rates[to_currency])
     return pd.Series(out, index=cents.index) if isinstance(cents, pd.Series) else out
 

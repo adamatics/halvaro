@@ -6,12 +6,12 @@ require_columns(context: Context, columns: Sequence[str]) -> None
 
 Use this when a function reads columns that are restricted (pay, birth date) and must refuse a session that may not read them.
 
-Rule: only the columns that the data dictionary lists as restricted count. When the context has restricted access nothing happens.
+Rule: only the columns that the data dictionary lists as restricted count; a short name (base_salary, in any letter case) counts as the restricted column of that name. When the context has restricted access nothing happens.
 
 ## Args
 
 context: The caller (stage, role and whether restricted columns may be read).
-columns: Column ids of the form source.table.column, for example "hr.employment_term.base_salary".
+columns: Column ids of the form source.table.column, for example "hr.employment_term.base_salary"; the short name of a restricted column is read as that column.
 
 ## Returns
 

@@ -22,6 +22,7 @@ The converted cents, of the shape of the input.
 ## Raises
 
 BasisError: the basis is not available (the daily basis needs a rate frame), or a currency has no rate on the basis.
+FrameError: the cents hold a null or an infinite value.
 
 ## Example
 

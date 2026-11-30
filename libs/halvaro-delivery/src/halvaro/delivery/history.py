@@ -551,6 +551,11 @@ def experience_network(project_role: pd.DataFrame, project: pd.DataFrame, prj_ke
             p = p[p[col].isin(list(vals))]
     if employee is not None:
         _need(employee, ["emp_key", "leave_date"], "hr.employee", keys=("emp_key",))
+    hours = project_role["hours_total"]
+    if hours.dtype == object or pd.api.types.is_string_dtype(hours):
+        bad = hours.notna() & pd.to_numeric(hours, errors="coerce").isna()
+        if bad.any():
+            raise FrameError(f"projects.project_role.hours_total holds a value that is not a number, for example {str(hours[bad].iloc[0])!r}")
     r = project_role[project_role["prj_key"].isin(set(p["prj_key"]))].copy()
     r["_s"], r["_e"] = _day(r, "start", "projects.project_role"), _day(r, "end", "projects.project_role")
     if r["_s"].isna().any() or r["emp_key"].isna().any():

@@ -31,7 +31,7 @@ the rate facts. Typed form: ViolationRow.from_frame(envelope.value), one frozen 
 
 ## Raises
 
-FrameError: a column is missing, a tolerance is negative or not a number, or a period is not text like 2025-02.
+FrameError: a column is missing, a tolerance is negative or not a number, a period is not text like 2025-02, or an amount or a VAT base is text that is no number.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

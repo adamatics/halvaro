@@ -198,6 +198,8 @@ def check_key_column(frame: pd.DataFrame, column: str, target: str | None = None
         1     DEP-01  wrong_prefix
         2      EMP-1    bad_format
     """
+    if not isinstance(frame, pd.DataFrame):
+        raise FrameError(f"check_key_column takes a frame and the name of the column, not {type(frame).__name__}; pass the frame that holds {column!r}")
     if column not in frame.columns:
         raise FrameError(f"column {column} is missing in the frame; it has {', '.join(map(str, frame.columns[:8]))}")
     snap = snapshot.load()

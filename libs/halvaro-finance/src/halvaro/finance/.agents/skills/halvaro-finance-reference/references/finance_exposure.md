@@ -20,7 +20,7 @@ pandas.DataFrame with prj_key, period, currency, price_exposure, price_recoverab
 
 ## Raises
 
-FrameError: a column is missing or a project has more than one row in the period.
+FrameError: a column is missing, the period is not text like 2025-11, or a project has more than one row in the period.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

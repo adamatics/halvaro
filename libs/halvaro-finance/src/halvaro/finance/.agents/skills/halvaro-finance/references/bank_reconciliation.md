@@ -19,12 +19,12 @@ context: A halvaro.core.Context (stage and role of the session), required.
 
 ## Returns
 
-DataFrame with le_key, bank_account, balance_date, computed_balance, closing_balance, difference (currency units to the cent) and currency; empty when there are no bank accounts.
+DataFrame with le_key, bank_account, balance_date, computed_balance, closing_balance, difference (currency units to the cent) and currency, sorted by entity, account and date; empty when there are no bank accounts.
 Typed form: BankReconRow.from_frame(the frame), one frozen model per row.
 
 ## Raises
 
-FrameError: a column is missing, a payment direction is neither incoming nor outgoing, or a date cannot be read.
+FrameError: a column is missing, a payment direction is neither incoming nor outgoing, a date cannot be read, or an account or an account and date is listed twice.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

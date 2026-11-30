@@ -9,12 +9,28 @@ import numpy as np
 import pandas as pd
 
 from . import snapshot
-from .errors import FrameError, UnknownRegion
+from .errors import FrameError, PeriodError, UnknownRegion
 from .facts import fact
 from .registry import function
 
 REGIONS = ("DK", "DE-HH", "DE-NI")
 _FACTS = ("legal.public_holidays.DK_store_bededag_abolished_from", "legal.public_holidays.DE_reformationstag_from")
+
+
+def _as_date(value: object, name: str) -> dt.date:
+    """A date from a date, a datetime or Timestamp (the time of day is dropped) or a text YYYY-MM-DD, which is how the APIs send dates; anything else is a PeriodError that names the value."""
+    if value is None or value is pd.NaT:
+        raise PeriodError(f"{name} must be a date like 2026-01-31, got {value!r}. Drop or fill the null.")
+    if isinstance(value, dt.datetime):
+        return value.date()
+    if isinstance(value, dt.date):
+        return value
+    if isinstance(value, str):
+        try:
+            return dt.date.fromisoformat(value)
+        except ValueError:
+            pass
+    raise PeriodError(f"{name} must be a date like 2026-01-31, got {value!r}. Pass a datetime.date, a Timestamp or a text YYYY-MM-DD.")
 
 
 def _easter(year: int) -> dt.date:
@@ -127,6 +143,7 @@ def is_working_day(day: dt.date, region: str) -> bool:
         bool: True on a working day, False on a weekend or a public holiday.
 
     Raises:
+        PeriodError: day is not a date (a date, a Timestamp or a text YYYY-MM-DD is).
         UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 
     Example:
@@ -135,6 +152,7 @@ def is_working_day(day: dt.date, region: str) -> bool:
         >>> is_working_day(dt.date(2026, 3, 11), "DK"), is_working_day(dt.date(2026, 3, 14), "DK")
         (True, False)
     """
+    day = _as_date(day, "day")
     return day.weekday() < 5 and day not in public_holidays(day.year, region)
 
 
@@ -153,6 +171,7 @@ def working_days(start: dt.date, end: dt.date, region: str) -> int:
         int: the number of working days in [start, end].
 
     Raises:
+        PeriodError: start or end is not a date (a date, a Timestamp or a text YYYY-MM-DD is).
         UnknownRegion: the region is none of DK, DE-HH and DE-NI, also for an empty range.
 
     Example:
@@ -161,6 +180,7 @@ def working_days(start: dt.date, end: dt.date, region: str) -> int:
         >>> working_days(dt.date(2026, 3, 9), dt.date(2026, 3, 13), "DK")
         5
     """
+    start, end = _as_date(start, "start"), _as_date(end, "end")
     public_holidays(start.year, region)           # validates the region even for an empty range
     return sum(is_working_day(start + dt.timedelta(days=i), region) for i in range(max(0, (end - start).days + 1)))
 
@@ -181,6 +201,7 @@ def add_working_days(start: dt.date, n: int, region: str) -> dt.date:
 
     Raises:
         FrameError: n is less than 1.
+        PeriodError: start is not a date.
         UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 
     Example:
@@ -192,7 +213,7 @@ def add_working_days(start: dt.date, n: int, region: str) -> dt.date:
     """
     if n < 1:
         raise FrameError("n must be 1 or more")
-    day, count = start, 0
+    day, count = _as_date(start, "start"), 0
     while True:
         count += is_working_day(day, region)
         if count == n:
@@ -220,6 +241,7 @@ def net_working_days(persons: pd.DataFrame, leave: pd.DataFrame, start: dt.date,
         pandas.DataFrame: one row per row of persons, in that order, with the columns person_key, region_column, working_days, leave_days and net_days (whole numbers).
 
     Raises:
+        PeriodError: start or end is not a date.
         FrameError: persons lacks the person key or the region column, leave lacks the person key, start or end, end is before start, or a leave record that is read has a null start or end.
         UnknownRegion: a region in persons is none of DK, DE-HH and DE-NI.
         KeyError: leave_types is given but leave has no leave_type column.
@@ -244,7 +266,8 @@ def net_working_days(persons: pd.DataFrame, leave: pd.DataFrame, start: dt.date,
         if c not in leave.columns:
             raise FrameError(f"leave frame lacks column {c}")
     lv = leave if leave_types is None else leave[leave["leave_type"].isin(list(leave_types))]
-    if pd.Timestamp(end) < pd.Timestamp(start):
+    start, end = _as_date(start, "start"), _as_date(end, "end")
+    if end < start:
         raise FrameError(f"end {end} is before start {start}; pass the first day and the last day of the period")
     days = pd.date_range(start, end).date
     n = len(days)

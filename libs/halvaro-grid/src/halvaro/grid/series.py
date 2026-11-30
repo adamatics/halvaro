@@ -205,6 +205,8 @@ def outdoor_at(weather_observation: pd.DataFrame, ts: TimesLike, station_key: st
     if len(st) != len(t):
         raise FrameError(f"station_key must be one station or one per timestamp (got {len(st)} stations for {len(t)} timestamps)")
     obs = weather_observation.assign(ts=_utc(weather_observation["ts"], "telemetry.weather_observation.ts").to_numpy())
+    if obs["ts"].isna().any():
+        raise FrameError("telemetry.weather_observation.ts has rows without a time")
     if st.isna().any():
         raise FrameError(f"station_key has null stations ({int(st.isna().sum())} of {len(st)})")
     missing = sorted(set(st) - set(obs["station_key"]))

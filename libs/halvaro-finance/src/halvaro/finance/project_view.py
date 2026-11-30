@@ -195,9 +195,9 @@ def contract_position(project_financials: pd.DataFrame, actual_end: Mapping[str,
     """
     _need(project_financials, ["billed"], "finance.project_financials")
     rev = cast(Any, revenue_recognised).__wrapped__(project_financials, actual_end, cap=cap)
-    pos = (rev - project_financials["billed"]).round(2)
+    pos = (rev - project_financials["billed"]).round(2) + 0.0          # + 0.0 and 0.0 - pos: a position of zero is 0.0, never -0.0 (it would show as a sign in JSON)
     return pd.DataFrame({"prj_key": project_financials["prj_key"], "period": project_financials["period"], "revenue_recognised": rev, "billed": project_financials["billed"],
-                         "contract_position": pos, "wip": pos.clip(lower=0), "contract_liability": (-pos).clip(lower=0)})
+                         "contract_position": pos, "wip": pos.clip(lower=0), "contract_liability": (0.0 - pos).clip(lower=0)})
 
 
 @staged(sources=("finance.project_financials.prj_key", "finance.project_financials.period", "finance.project_financials.contract_value", "finance.project_financials.eac",

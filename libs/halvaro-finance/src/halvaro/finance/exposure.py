@@ -4,6 +4,7 @@ approval limit breaches. The open quantity definition of the price exposure need
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import Any, Sequence
 
 import numpy as np
@@ -157,7 +158,7 @@ def finance_exposure(project_financials: pd.DataFrame, period: str) -> pd.DataFr
         pandas.DataFrame with prj_key, period, currency, price_exposure, price_recoverable, price_exposure_dkk and price_recoverable_dkk; empty when no project has a non-zero row in the period.
 
     Raises:
-        FrameError: a column is missing or a project has more than one row in the period.
+        FrameError: a column is missing, the period is not text like 2025-11, or a project has more than one row in the period.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -172,6 +173,8 @@ def finance_exposure(project_financials: pd.DataFrame, period: str) -> pd.DataFr
         True
     """
     _need(project_financials, ["prj_key", "period", "currency", "price_exposure", "price_recoverable"], "finance.project_financials")
+    if not isinstance(period, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", period):
+        raise FrameError(f"period must be text like 2025-11, not {period!r}")
     x = project_financials[(project_financials["period"] == period) & ((project_financials["price_exposure"] != 0) | (project_financials["price_recoverable"] != 0))]
     if x["prj_key"].duplicated().any():
         raise FrameError(f"finance.project_financials has more than one row for a project in {period}")
@@ -203,7 +206,7 @@ def supplier_spend(supplier_invoice: pd.DataFrame, supplier: pd.DataFrame, start
         pandas.DataFrame with sup_key, category, n_invoices and spend_dkk, sorted by supplier.
 
     Raises:
-        FrameError: a column is missing, a supplier or an invoice key is duplicated, start is after end, or an invoice is from a supplier that is not in the supplier frame.
+        FrameError: a column is missing, a supplier or an invoice key is duplicated, start is after end, an invoice type is neither invoice nor credit_note, or an invoice is from a supplier that is not in the supplier frame.
         PeriodError: start or end is a number, not a date, an unreadable text or has a time zone.
         StageRefusal: a source of the function is above the stage of the context.
 
@@ -232,6 +235,9 @@ def supplier_spend(supplier_invoice: pd.DataFrame, supplier: pd.DataFrame, start
     missing = set(si["sup_key"]) - set(supplier["sup_key"])
     if missing:
         raise FrameError(f"{len(missing)} suppliers with invoices are not in procurement.supplier (for example {sorted(missing)[0]})")
+    unknown = sorted(set(si["invoice_type"].astype(str)) - {"invoice", "credit_note"})
+    if unknown:
+        raise FrameError(f"invoice_type {', '.join(unknown)} is neither invoice nor credit_note; spend would count it as an invoice")
     cents = _cents(si["net_amount_dkk"]) * np.where(si["invoice_type"] == "credit_note", -1, 1)
     g = pd.DataFrame({"sup_key": si["sup_key"].to_numpy(), "c": cents}).groupby("sup_key").agg(n_invoices=("c", "size"), c=("c", "sum")).reset_index()
     g["spend_dkk"] = g["c"] / 100.0

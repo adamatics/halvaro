@@ -20,6 +20,7 @@ int: the number of working days in [start, end].
 
 ## Raises
 
+PeriodError: start or end is not a date (a date, a Timestamp or a text YYYY-MM-DD is).
 UnknownRegion: the region is none of DK, DE-HH and DE-NI, also for an empty range.
 
 ## Example

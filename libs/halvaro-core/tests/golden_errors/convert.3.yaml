@@ -1,0 +1,11 @@
+# Golden error case of halvaro-core.convert: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: convert
+why: a missing amount is not money
+args:
+- [100, .inf]
+- DKK
+- EUR
+kwargs:
+  basis: booking
+raises: FrameError
+message: convert got 1 null or infinite value(s); cents are whole numbers and a null has no cents. Drop or fill the nulls first

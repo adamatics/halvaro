@@ -1,0 +1,11 @@
+# Golden error case of halvaro-core.load_api_records: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: load_api_records
+why: no attempt at all is refused before any call
+args:
+- client
+- /teams/{key}
+- - TEAM-001
+kwargs:
+  attempts: 0
+raises: ApiBadRequest
+message: attempts and max_pages must be at least 1, got attempts=0 and max_pages=1.

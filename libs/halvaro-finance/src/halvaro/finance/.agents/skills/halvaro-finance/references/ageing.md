@@ -25,7 +25,7 @@ Typed form: AgeingRow.from_frame(the frame) for customers and AgeingApRow.from_f
 
 ## Raises
 
-FrameError: the frame lacks a required column or a due date cannot be read.
+FrameError: the frame lacks a required column, an item is repeated, the items of one entity carry more than one currency or a due date cannot be read.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

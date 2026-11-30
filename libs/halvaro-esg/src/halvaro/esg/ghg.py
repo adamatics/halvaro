@@ -39,6 +39,7 @@ def _stale_check(L: pd.DataFrame) -> None:
     """With supersedes_line_no in the frame: a restated line must name its original, and an original that a restated line replaces must be flagged is_superseded (else the current basis counts the change twice)."""
     if "supersedes_line_no" not in L.columns or "line_no" not in L.columns:
         return
+    _need(L, ["le_key", "period", "scope", "category", "is_superseded", "restated_from_period"], "energy-esg.emission_line")
     restated = L["restated_from_period"].notna()
     if (restated & L["supersedes_line_no"].isna()).any():
         raise FrameError(f"{int((restated & L['supersedes_line_no'].isna()).sum())} restated lines have no supersedes_line_no; the original they replace cannot be told")
@@ -412,6 +413,7 @@ def winter_ratio(L: pd.DataFrame, prev: Sequence[str] = ("2024-12", "2025-02"), 
     if _months(*prev) != _months(*now):
         raise FrameError("the two windows must have the same number of months")
     rows = []
+    _need(L, ["period", "scope", "kgco2e"], "energy-esg.emission_line")
     _stale_check(L)
     for basis in ("current", "first_booked"):
         s1 = _basis(L, basis)

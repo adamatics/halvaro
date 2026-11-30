@@ -21,7 +21,7 @@ pandas.DataFrame with le_key, cc_key, gl_key, period, budget, actual, variance, 
 
 ## Raises
 
-FrameError: a column is missing, the version has no lines, or a frame has more than one row for an entity, cost centre, account and period.
+FrameError: a column is missing, the version has no lines, an amount is null, or a frame has more than one row for an entity, cost centre, account and period.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

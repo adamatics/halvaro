@@ -24,7 +24,7 @@ pandas.DataFrame of violations with table, key, rule and detail; the rules are r
 
 ## Raises
 
-FrameError: a column is missing, a tolerance is negative or not a number, an account range is not a (first, last) pair, or a row is repeated for an entity, department and period.
+FrameError: a column is missing, a tolerance is negative or not a number, an account range is not a (first, last) pair, a row is repeated for an entity, department and period, or a trial balance row is repeated for an entity, period and account.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

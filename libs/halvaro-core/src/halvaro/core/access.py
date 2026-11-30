@@ -4,12 +4,20 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import re
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 import pandas as pd
 
 from . import snapshot
-from .errors import AggregateRefusal, FrameError, HalvaroError, ProfileError, RestrictedColumnRefusal, StageRefusal
+from .errors import (
+    AggregateRefusal,
+    FrameError,
+    HalvaroError,
+    ProfileError,
+    RestrictedColumnRefusal,
+    StageRefusal,
+)
 from .registry import function
 
 PERSON_KEY_RE = re.compile(r"^EMP-[0-9]{6}$")
@@ -29,7 +37,7 @@ class Context:
             raise ProfileError(f"stage {self.stage!r} is not one of {', '.join(snapshot.load()['stage_order'])}")
 
     @classmethod
-    def from_profile(cls, profile: str, *, stage: str | None = None, now: dt.date | None = None, restricted_ok: bool | None = None) -> "Context":
+    def from_profile(cls, profile: str, *, stage: str | None = None, now: dt.date | None = None, restricted_ok: bool | None = None) -> Context:
         """Context of halvaro-stage1 to 3, mcp_<group>, mcp_<group>_hr or api_<source>. Roles other than the stage profiles need `stage`."""
         snap = snapshot.load()
         m = re.fullmatch(r"halvaro[-_]stage([1-3])", profile)
@@ -152,11 +160,11 @@ def require_sources(context: Context, sources: Sequence[str], function: str | No
 def require_columns(context: Context, columns: Sequence[str]) -> None:
     """Use this when a function reads columns that are restricted (pay, birth date) and must refuse a session that may not read them.
 
-    Rule: only the columns that the data dictionary lists as restricted count. When the context has restricted access nothing happens.
+    Rule: only the columns that the data dictionary lists as restricted count; a short name (base_salary, in any letter case) counts as the restricted column of that name. When the context has restricted access nothing happens.
 
     Args:
         context: The caller (stage, role and whether restricted columns may be read).
-        columns: Column ids of the form source.table.column, for example "hr.employment_term.base_salary".
+        columns: Column ids of the form source.table.column, for example "hr.employment_term.base_salary"; the short name of a restricted column is read as that column.
 
     Returns:
         None: nothing happens when no column is restricted or the context may read them.
@@ -174,9 +182,11 @@ def require_columns(context: Context, columns: Sequence[str]) -> None:
         halvaro.core.errors.RestrictedColumnRefusal: Column hr.employment_term.base_salary is restricted; role analyst at stage day1 may not read it. Use an aggregate above the minimum group size or a role with restricted access.
         >>> require_columns(Context(stage="day1", role="analyst", restricted_ok=True), ["hr.employment_term.base_salary"])
     """
-    hits = [c for c in columns if c in snapshot.load()["restricted_columns"]]
+    restricted = snapshot.load()["restricted_columns"]
+    bare = {c.rsplit(".", 1)[1]: c for c in restricted}      # an API names a column by its short name: base_salary is hr.employment_term.base_salary
+    hits = [c for c in columns if c in restricted or (isinstance(c, str) and "." not in c and c.strip().lower() in bare)]
     if hits and not context.restricted_ok:
-        raise RestrictedColumnRefusal(", ".join(sorted(hits)), context.role, context.stage)
+        raise RestrictedColumnRefusal(", ".join(sorted(bare.get(h.strip().lower(), h) if "." not in h else h for h in hits)), context.role, context.stage)
 
 
 def _is_person_key(value: Any) -> bool:
@@ -289,7 +299,7 @@ def mark_aggregate(frame: pd.DataFrame, restricted_column: str, group_columns: S
 def strip_restricted(frame: pd.DataFrame, context: Context) -> pd.DataFrame:
     """Use this when you have a frame and must remove the restricted columns (pay, birth date) before a session that may not read them sees it.
 
-    Rule: when the context has restricted access the frame is returned as it is. Otherwise every column whose header, read after its last dot, equals the bare name of a restricted column of the data dictionary is dropped, so a qualified header such as 'table.column' or the full 'source.table.column' id cannot carry it past the guard. Other columns, their order and the rows are kept.
+    Rule: when the context has restricted access the frame is returned as it is. Otherwise every column whose header, read after its last dot, equals the bare name of a restricted column of the data dictionary (in any letter case, blanks around it ignored) is dropped, so a qualified header such as 'table.column' or the full 'source.table.column' id cannot carry it past the guard. Other columns, their order and the rows are kept.
 
     Args:
         frame: The frame to clean.
@@ -313,7 +323,7 @@ def strip_restricted(frame: pd.DataFrame, context: Context) -> pd.DataFrame:
     if context.restricted_ok:
         return frame
     bare = {c.split(".")[-1] for c in snapshot.load()["restricted_columns"]}
-    return frame.drop(columns=[c for c in frame.columns if str(c).split(".")[-1] in bare])
+    return frame.drop(columns=[c for c in frame.columns if str(c).strip().split(".")[-1].lower() in bare])
 
 
 @function(oracle="py:../libs/halvaro-core/tests/test_oracle_status_banner.py::test_stage_banner_oracle_hand_worked_texts")

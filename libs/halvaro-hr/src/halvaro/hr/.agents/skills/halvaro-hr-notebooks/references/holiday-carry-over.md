@@ -12,9 +12,15 @@ Notebook `notebooks/holiday-carry-over.ipynb` of halvaro-hr, as text without out
 | `carry_over_projection` | you need the carry-in that the next holiday year should start with, and whether the carry-in stored for it agrees. | [carry_over_projection](../../halvaro-hr-holiday/references/carry_over_projection.md) |
 | `carry_over_position` | you need to compare the days carried into each holiday year with the cap that applies to the person, and see the headroom that is left. | [carry_over_position](../../halvaro-hr-holiday/references/carry_over_position.md) |
 
+## Also uses (other libraries)
+
+| Library | Functions |
+|---|---|
+| halvaro-core | `fact` |
+
 ## Steps
 
-The days left at the end of a holiday year are carried into the next, up to a cap. `holiday_ledger` gives the balance at the end of the year, `carry_over_projection` says what the next year should start with and whether the stored carry-in agrees, and `carry_over_position` compares the stored carry-in with the cap and shows the headroom. The cap is a registered fact, never a number typed here. The notebook builds its own small frames, so it needs no data.
+The days left at the end of a holiday year are carried into the next, up to a cap. `holiday_ledger` gives the balance at the end of the year, `carry_over_projection` says what the next year should start with and whether the stored carry-in agrees, and `carry_over_position` compares the stored carry-in with the cap and shows the headroom. The cap is a registered fact, read with `fact` of halvaro-core, never a number typed here. The notebook builds its own small frames, so it needs no data.
 
 ```python
 import pandas as pd

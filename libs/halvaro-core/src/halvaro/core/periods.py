@@ -72,7 +72,7 @@ def period_of(day: dt.date) -> str:
         >>> period_of(dt.date(2026, 3, 31))
         '2026-03'
     """
-    if not (hasattr(day, "year") and hasattr(day, "month")):
+    if day is pd.NaT or not (hasattr(day, "year") and hasattr(day, "month")):
         raise PeriodError(f"period_of takes a date or a timestamp, not {day!r}")
     return f"{day.year:04d}-{day.month:02d}"
 
@@ -133,7 +133,7 @@ def add_months(period: str, n: int) -> str:
         str: the period YYYY-MM, with the year carried over.
 
     Raises:
-        PeriodError: the text is not a period of the form YYYY-MM, or the result is outside the years 0001 to 9999.
+        PeriodError: the text is not a period of the form YYYY-MM, n is not a whole number, or the result is outside the years 0001 to 9999.
 
     Example:
         >>> from halvaro.core import add_months
@@ -141,7 +141,9 @@ def add_months(period: str, n: int) -> str:
         ('2027-02', '2025-12')
     """
     y, m = parse_period(period)
-    k = y * 12 + (m - 1) + n
+    if not isinstance(n, (int, np.integer)):
+        raise PeriodError(f"add_months takes a whole number of months, not {n!r}")
+    k = y * 12 + (m - 1) + int(n)
     if not 1 <= k // 12 <= 9999:
         raise PeriodError(f"{n} months after {period} is outside the years 0001 to 9999")
     return f"{k // 12:04d}-{k % 12 + 1:02d}"

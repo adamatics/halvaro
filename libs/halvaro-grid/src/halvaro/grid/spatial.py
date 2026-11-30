@@ -571,6 +571,8 @@ def route_conditions_summary(route_shares: pd.DataFrame, *, poor_bearing: tuple[
     cols = ["prj_key", "version", "poor_bearing_m", "poor_bearing_share", "high_groundwater_m", "high_groundwater_share", "crosses_poor_bearing", "crosses_high_groundwater", "crosses_site_observation"]
     if route_shares.empty:
         return pd.DataFrame(columns=cols)
+    if route_shares[["prj_key", "version"]].isna().any().any():
+        raise FrameError("route_ground_intersection output has rows with a null prj_key or version")
     x = route_shares.assign(pb=route_shares["bearing_capacity"].isin(_seq(poor_bearing, "poor_bearing")), hw=route_shares["groundwater"].isin(_seq(high_groundwater, "high_groundwater")), sf=route_shares["survey_kind"] == _ON_SITE)
     g: pd.DataFrame = x.groupby(["prj_key", "version"], as_index=False).apply(lambda d: pd.Series({  # type: ignore[call-overload]  # pandas-stubs: groupby.apply lacks include_groups
         "poor_bearing_m": d.loc[d["pb"], "metres"].sum(), "high_groundwater_m": d.loc[d["hw"], "metres"].sum(), "route_length_m": d["route_length_m"].iloc[0],

@@ -1,0 +1,8 @@
+# Golden error case of halvaro-hr.load_hr_frames: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: load_hr_frames
+why: a table that the HR API does not serve is refused by name before any call
+args:
+- client
+- - holiday_entitlement
+raises: FrameError
+message: The HR API has no operation for table holiday_entitlement. It serves employee, allocation, employment_term, leave_record, team, role, grade, site, department. Take holiday_entitlement from the database or the release export, or ask for the operation.

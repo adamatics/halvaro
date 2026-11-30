@@ -19,7 +19,7 @@ context: A halvaro.core.Context (stage and role of the session), required.
 ## Returns
 
 DataFrame with le_key, forecast_date, weeks (number of weeks), first_breach_week (empty when no week breaches), lowest_headroom_p10 (currency units), lowest_headroom_week,
-rcf_available_at_lowest (currency units), breach_weeks (number of weeks) and agrees (the recomputed headroom, facility and breach flag equal the stored columns).
+rcf_available_at_lowest (currency units), breach_weeks (number of weeks) and agrees (the recomputed headroom, facility and breach flag equal the stored columns); an empty forecast gives an empty frame with these columns.
 Typed form: HeadroomRow.from_frame(the frame), one frozen model per row.
 
 ## Raises

@@ -76,7 +76,7 @@ def payroll_aggregate(term: pd.DataFrame, team: pd.DataFrame, grade: pd.DataFram
         raise FrameError(f"halvaro.hr.payroll.payroll_aggregate needs context= a halvaro.core.Context (stage and role of the session), not {type(context).__name__}")
     require_columns(context, [PAY_ID])
     if PAY not in term.columns:
-        raise RestrictedColumnRefusal(PAY_ID, context.role, context.stage)
+        raise RestrictedColumnRefusal(PAY_ID, context.role, context.stage, absent=True)      # require_columns passed: the role may read pay, the frame (an API frame) does not hold it
     if on_small not in ("pool", "suppress", "refuse"):
         raise FrameError("on_small is 'pool', 'suppress' or 'refuse'")
     used: dict[str, Any] = {}

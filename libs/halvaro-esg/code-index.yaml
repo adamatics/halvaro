@@ -1500,4 +1500,4 @@ functions:
   stage: month12
   summary: Use this when you need the weighted overall score and band of the scored
     indicators, with the missing data list and the demo label.
-snapshot: 6003af6603e62041f2287625f4a646d2c06d1c9b8dded7d0dd813a9aa65bb987
+snapshot: 3df67b0bb41ccdb8ef48cf3ebfe09721cc9413e7af90eb308687645a9f7c9474

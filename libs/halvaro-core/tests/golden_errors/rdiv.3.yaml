@@ -1,0 +1,8 @@
+# Golden error case of halvaro-core.rdiv: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: rdiv
+why: a missing amount is not money
+args:
+- [1, .nan]
+- 2
+raises: FrameError
+message: rdiv got 1 null or infinite value(s); cents are whole numbers and a null has no cents. Drop or fill the nulls first

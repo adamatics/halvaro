@@ -24,6 +24,7 @@ pandas.DataFrame: one row per row of persons, in that order, with the columns pe
 
 ## Raises
 
+PeriodError: start or end is not a date.
 FrameError: persons lacks the person key or the region column, leave lacks the person key, start or end, end is before start, or a leave record that is read has a null start or end.
 UnknownRegion: a region in persons is none of DK, DE-HH and DE-NI.
 KeyError: leave_types is given but leave has no leave_type column.

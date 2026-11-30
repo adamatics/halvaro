@@ -13,13 +13,14 @@ import halvaro.core as core
 SECTION = re.compile(r"^(Args|Returns|Raises|Example):\s*$", re.M)
 
 PASSING = (
-    "add_months", "add_working_days", "apply_theme", "asof_join", "asof_stable", "assert_aggregate", "caption", "cfg", "check_contiguity", "check_key_column",
-    "check_org_integrity", "check_polymorphic", "column_prefixes", "combine_status", "compare_periods", "convert", "cost_centre_of_team", "fact", "footer", "format_money",
-    "format_number", "format_percent", "from_cents", "grade_info", "guarded_sum", "interval_join", "is_valid_key", "is_working_day", "join_report", "line_with_gaps",
-    "loader_contract", "map_label", "mark_aggregate", "master_of", "month_end", "month_start", "net_working_days", "parse_key", "parse_label", "parse_period", "period_of",
-    "period_range", "public_holidays", "rdiv", "reduce_chunks", "region_of", "release_now", "require_columns", "require_frame_columns", "require_sources", "role_info", "rows_on",
-    "source_stage", "stage_banner", "stage_matrix", "stage_placeholder", "strip_restricted", "synthetic_label", "table_key", "team_context", "team_of_cost_centre", "to_cents",
-    "visible_sources", "working_days", "year_of",
+    "add_months", "add_working_days", "api_data_date", "apply_theme", "asof_join", "asof_stable", "assert_aggregate", "caption", "cfg", "check_contiguity",
+    "check_key_column", "check_org_integrity", "check_polymorphic", "column_prefixes", "combine_status", "compare_periods", "convert",
+    "cost_centre_of_team", "fact", "footer", "format_money", "format_number", "format_percent", "from_cents", "grade_info", "guarded_sum", "interval_join",
+    "is_valid_key", "is_working_day", "join_report", "line_with_gaps", "load_api_records", "load_api_table", "loader_contract", "map_label",
+    "mark_aggregate", "master_of", "month_end", "month_start", "net_working_days", "parse_key", "parse_label", "parse_period", "period_of", "period_range",
+    "public_holidays", "rdiv", "reduce_chunks", "region_of", "release_now", "require_columns", "require_frame_columns", "require_sources", "role_info",
+    "rows_on", "source_stage", "stage_banner", "stage_matrix", "stage_placeholder", "strip_restricted", "synthetic_label", "table_key", "team_context",
+    "team_of_cost_centre", "to_cents", "visible_sources", "working_days", "year_of",
 )
 
 

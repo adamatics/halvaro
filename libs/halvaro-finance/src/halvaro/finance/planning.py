@@ -49,7 +49,7 @@ def budget_variance(budget_line: pd.DataFrame, cost_centre_actual: pd.DataFrame,
         pandas.DataFrame with le_key, cc_key, gl_key, period, budget, actual, variance, variance_dkk, budget_dkk, actual_dkk and variance_percent.
 
     Raises:
-        FrameError: a column is missing, the version has no lines, or a frame has more than one row for an entity, cost centre, account and period.
+        FrameError: a column is missing, the version has no lines, an amount is null, or a frame has more than one row for an entity, cost centre, account and period.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -72,6 +72,9 @@ def budget_variance(budget_line: pd.DataFrame, cost_centre_actual: pd.DataFrame,
     if b.duplicated(key).any() or cost_centre_actual.duplicated(key).any():
         raise FrameError("budget and actual lines need one row per entity, cost centre, account and period")
     a = cost_centre_actual[cost_centre_actual["period"].isin(set(b["period"]))]
+    nulls = int(b[["amount", "amount_dkk"]].isna().sum().sum() + a[["amount", "amount_dkk"]].isna().sum().sum())
+    if nulls:
+        raise FrameError(f"{nulls} amounts are null in the budget or actual lines; the ledger has no null amounts, and a null would be counted as 0")
     j = b[key + ["amount", "amount_dkk"]].merge(a[key + ["amount", "amount_dkk"]], on=key, how="outer", suffixes=("_b", "_a")).fillna({"amount_b": 0.0, "amount_dkk_b": 0.0, "amount_a": 0.0, "amount_dkk_a": 0.0})
     out = pd.DataFrame({k: j[k] for k in key})
     out["budget"], out["actual"] = j["amount_b"].astype(float), j["amount_a"].astype(float)
@@ -156,7 +159,7 @@ def mgmt_pl_check(mgmt_pl_department: pd.DataFrame, trial_balance: pd.DataFrame,
         pandas.DataFrame of violations with table, key, rule and detail; the rules are result_differs_from_ledger, revenue_differs_from_ledger, cost_lines_do_not_add_up and result_not_revenue_less_cost. Empty when everything agrees.
 
     Raises:
-        FrameError: a column is missing, a tolerance is negative or not a number, an account range is not a (first, last) pair, or a row is repeated for an entity, department and period.
+        FrameError: a column is missing, a tolerance is negative or not a number, an account range is not a (first, last) pair, a row is repeated for an entity, department and period, or a trial balance row is repeated for an entity, period and account.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -183,6 +186,8 @@ def mgmt_pl_check(mgmt_pl_department: pd.DataFrame, trial_balance: pd.DataFrame,
     if m.duplicated(["le_key", "dep_key", "period"]).any():
         raise FrameError("finance.mgmt_pl_department has more than one row for an entity, department and period")
     no = _no(trial_balance["gl_key"])
+    if trial_balance.duplicated(["le_key", "period", "gl_key"]).any():
+        raise FrameError("finance.trial_balance has more than one row for an entity, period and account; there is one row per key. Load the table again without overlapping pages")
     led = lambda lo, hi: pd.Series(_cents(trial_balance["credit"]) - _cents(trial_balance["debit"]), index=trial_balance.index)[(no >= lo) & (no <= hi)].groupby([trial_balance["le_key"], trial_balance["period"]]).sum() / 100.0
     rows = []
     r: Any

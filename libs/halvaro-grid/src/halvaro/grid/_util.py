@@ -19,6 +19,16 @@ def _need(frame: pd.DataFrame, columns: Sequence[str], what: str) -> None:
         raise FrameError(f"{what} frame lacks column(s) {', '.join(missing)}; load the source columns without renaming them")
 
 
+def _numbers(frame: pd.DataFrame, columns: Sequence[str], what: str) -> None:
+    """A column that holds text that is no number is a FrameError that names it (a number written as text is still read as before; nulls are the business of the caller)."""
+    for c in columns:
+        v = frame[c]
+        if v.dtype == object or pd.api.types.is_string_dtype(v):
+            bad = v.notna() & pd.to_numeric(v, errors="coerce").isna()
+            if bad.any():
+                raise FrameError(f"{what}.{c} holds text that is not a number, for example {str(v[bad].iloc[0])!r}; load the source column without changing its type")
+
+
 def _utc(values: Any, what: str) -> pd.Series[Any]:
     """Timestamps as naive datetime64[ns] (the sources are UTC without zone). A text that pandas reads as one format is read as before; a text in several ISO forms (with and without seconds, with a T) that failed on its second form is
     read value by value as ISO 8601 (day first or month first spellings are never guessed per value); a time zone, a mix of zones, numbers or unreadable text raise FrameError."""
@@ -48,6 +58,7 @@ def _positive_interval(sensor: pd.DataFrame, what: str = "telemetry.sensor") -> 
 def _checked_measurement(measurement: pd.DataFrame) -> pd.DataFrame:
     """The measurement frame with ts as datetime and a quality_flag from the four known flags; sorted by sensor and time. A duplicated slot or an unknown flag raises."""
     _need(measurement, ["sns_key", "ts", "value", "quality_flag"], "telemetry.measurement")
+    _numbers(measurement, ["value"], "telemetry.measurement")
     out = measurement.assign(ts=_utc(measurement["ts"], "telemetry.measurement.ts").to_numpy())
     if out["ts"].isna().any() or out["sns_key"].isna().any():
         raise FrameError("telemetry.measurement has rows without a sns_key or a ts")

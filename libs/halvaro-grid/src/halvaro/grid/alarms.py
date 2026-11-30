@@ -16,7 +16,7 @@ import pandas as pd
 from halvaro.core import FrameError
 
 from ._guard import staged, unwrapped
-from ._util import _checked_measurement, _need, _utc
+from ._util import _checked_measurement, _need, _numbers, _utc
 
 _ALARM_NAMES = {("load_percent", "high"): "load_high", ("breaker_state", "low"): "breaker_open"}      # PROPOSED: the names of the alarm types that are not "<sensor_type>_<direction>"
 _MERGE_GAP_HOURS = {"load_high": 60.0, "default": 8.0}                                                   # PROPOSED: cfg:service.yaml#alarm_tickets.merge_gap_hours has no fact id
@@ -114,6 +114,7 @@ def recompute_alarms(measurement: pd.DataFrame, sensor: pd.DataFrame, *, alarm_n
         ['00:45']
 """
     _need(sensor, _SENSOR_COLS, "telemetry.sensor")
+    _numbers(sensor, ["interval_s", "limit_high", "limit_low", "limit_high_crit", "limit_low_crit", "alarm_min_duration_s", "alarm_merge_gap_s"], "telemetry.sensor")
     m = _checked_measurement(measurement)
     if sensor["sns_key"].duplicated().any():
         raise FrameError("telemetry.sensor has more than one row for a sns_key")

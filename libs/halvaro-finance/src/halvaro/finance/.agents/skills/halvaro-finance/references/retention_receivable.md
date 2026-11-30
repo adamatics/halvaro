@@ -22,7 +22,7 @@ Typed form: RetentionRow.from_frame(the frame), one frozen model per row.
 
 ## Raises
 
-FrameError: the frame lacks a required column.
+FrameError: the frame lacks a required column or an item is repeated.
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

@@ -13,13 +13,14 @@ import halvaro.hr as core
 SECTION = re.compile(r"^(Args|Returns|Raises|Example):\s*$", re.M)
 
 PASSING = (
-    "accrual_expected", "adjusted_gap", "allocation_hours", "allocation_load", "availability_hours", "band_position", "booked_renewals", "build_username_index",
-    "carry_over_position", "carry_over_projection", "cert_intervals", "cert_status_on", "check_term_contiguity", "expiry_report", "intake_pay_difference", "controlled_work_audit",
-    "cover_candidates", "coverage_gap", "data_now", "intake_compa_by_grade", "education_explained_share", "education_level", "executives_on", "experience_summary", "expiring",
-    "gap_table", "handover_report", "headcount_on", "high_carry_over", "holiday_balance", "holiday_ledger", "holiday_year_bounds", "holiday_year_label", "leave_vs_ledger",
-    "org_on", "overlapping_usernames", "pay_frame", "payroll_aggregate", "planned_vs_actual_hours", "project_crew", "project_requirements", "raw_gap", "renewal_chains",
-    "resolve_assignments", "resolve_username", "skill_latest", "staffing_candidates", "status_on", "suppress_small_cells", "tenure_years", "term_changes", "terms_on",
-    "utilisation", "valid_on", "with_education",
+    "accrual_expected", "adjusted_gap", "allocation_hours", "allocation_load", "availability_hours", "band_position", "booked_renewals",
+    "build_username_index", "carry_over_position", "carry_over_projection", "cert_intervals", "cert_status_on", "check_term_contiguity",
+    "controlled_work_audit", "cover_candidates", "coverage_gap", "data_now", "education_explained_share", "education_level", "executives_on",
+    "experience_summary", "expiring", "expiry_report", "gap_table", "handover_report", "headcount_on", "high_carry_over", "holiday_balance",
+    "holiday_ledger", "holiday_year_bounds", "holiday_year_label", "intake_compa_by_grade", "intake_pay_difference", "leave_vs_ledger", "load_hr_frames",
+    "org_on", "overlapping_usernames", "pay_frame", "payroll_aggregate", "planned_vs_actual_hours", "project_crew", "project_requirements", "raw_gap",
+    "renewal_chains", "resolve_assignments", "resolve_username", "skill_latest", "staffing_candidates", "status_on", "suppress_small_cells",
+    "tenure_years", "term_changes", "terms_on", "utilisation", "valid_on", "with_education",
 )
 
 

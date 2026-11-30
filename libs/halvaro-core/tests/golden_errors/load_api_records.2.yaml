@@ -1,0 +1,9 @@
+# Golden error case of halvaro-core.load_api_records: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: load_api_records
+why: a path without the place for the key
+args:
+- client
+- /teams
+- - TEAM-001
+raises: ApiBadRequest
+message: keys are given but the path '/teams' has no {key} to put them in. Write the path like /employees/{key}/terms.

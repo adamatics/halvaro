@@ -117,7 +117,7 @@ def liquidity_headroom(cash_forecast: pd.DataFrame, *, tolerance: float = 0.011)
 
     Returns:
         DataFrame with le_key, forecast_date, weeks (number of weeks), first_breach_week (empty when no week breaches), lowest_headroom_p10 (currency units), lowest_headroom_week,
-        rcf_available_at_lowest (currency units), breach_weeks (number of weeks) and agrees (the recomputed headroom, facility and breach flag equal the stored columns).
+        rcf_available_at_lowest (currency units), breach_weeks (number of weeks) and agrees (the recomputed headroom, facility and breach flag equal the stored columns); an empty forecast gives an empty frame with these columns.
         Typed form: HeadroomRow.from_frame(the frame), one frozen model per row.
 
     Raises:
@@ -156,7 +156,7 @@ def liquidity_headroom(cash_forecast: pd.DataFrame, *, tolerance: float = 0.011)
         b = g[g["breach"]]
         rows.append({"le_key": le, "forecast_date": fd, "weeks": len(g), "first_breach_week": int(b["week_no"].min()) if len(b) else np.nan, "lowest_headroom_p10": round(float(low["hp10"]), 2),
                      "lowest_headroom_week": int(low["week_no"]), "rcf_available_at_lowest": round(float(low["avail"]), 2), "breach_weeks": int(len(b)), "agrees": bool(g["ok"].all())})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=["le_key", "forecast_date", "weeks", "first_breach_week", "lowest_headroom_p10", "lowest_headroom_week", "rcf_available_at_lowest", "breach_weeks", "agrees"])
 
 
 @staged(sources=("finance.cash_forecast.le_key", "finance.cash_forecast.week_no", "finance.cash_forecast.closing_cash", "finance.cash_forecast.closing_cash_p10", "finance.cash_forecast.closing_cash_p90",

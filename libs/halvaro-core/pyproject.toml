@@ -12,6 +12,8 @@ dependencies = ["pandas>=2.0,<3", "PyYAML>=6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "jsonschema>=4"]
+# The verified sign-in of apps (halvaro.core.estate.auth, ADR 0027): pip install "halvaro-core[auth]". The rest of the library does not need it.
+auth = ["PyJWT[crypto]>=2.8,<3"]
 
 # Version from the Git tag halvaro-core/v<major>.<minor>.<patch>, as the other libraries (lane L4, #544; default taken, proposed: option C of notes/library-versioning.md). setuptools-scm reads the local repository, no network.
 # The build writes src/halvaro/core/_version_scm.py (git-ignored, into the wheel). The tracked _version.py imports it and keeps the committed fallback for a checkout that is not built.

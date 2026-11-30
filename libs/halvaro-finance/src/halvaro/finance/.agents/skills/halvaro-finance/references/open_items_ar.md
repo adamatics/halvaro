@@ -29,7 +29,7 @@ Typed form: OpenItemArRow.from_frame(the frame), one frozen model per row.
 
 ## Raises
 
-FrameError: a frame lacks a required column, a date cannot be read, an allocation names a payment that is not in the payment frame, or the opening items are empty (the entity currencies are taken from them).
+FrameError: a frame lacks a required column, an invoice key repeats, a date cannot be read, an allocation names a payment that is not in the payment frame, or the opening items are empty (the entity currencies are taken from them).
 StageRefusal: a source of the function is above the stage of the context.
 
 ## Example

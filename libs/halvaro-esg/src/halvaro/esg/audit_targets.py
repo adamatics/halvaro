@@ -174,6 +174,8 @@ def target_progress(T: pd.DataFrame, L: pd.DataFrame, as_of: DateLike, *, year: 
         [True]
     """
     _need(T, ["target_no", "scope", "baseline_year", "target_year", "baseline_value", "target_value"], "energy-esg.target")
+    if T["target_no"].isna().any():
+        raise FrameError("energy-esg.target has a row without a target_no")
     if T["target_no"].duplicated().any():
         raise FrameError("energy-esg.target has more than one row for a target")
     d = _day(as_of, "as_of")

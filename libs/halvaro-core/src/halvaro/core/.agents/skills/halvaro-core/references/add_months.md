@@ -17,7 +17,7 @@ str: the period YYYY-MM, with the year carried over.
 
 ## Raises
 
-PeriodError: the text is not a period of the form YYYY-MM, or the result is outside the years 0001 to 9999.
+PeriodError: the text is not a period of the form YYYY-MM, n is not a whole number, or the result is outside the years 0001 to 9999.
 
 ## Example
 

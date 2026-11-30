@@ -4,7 +4,8 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import difflib
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 from . import snapshot
 from .errors import FactNotFound
@@ -23,10 +24,10 @@ class Fact:
 def combine_status(statuses: Iterable[str]) -> str:
     """Use this when a result rests on several facts and needs one status for its envelope.
 
-    Rule: VERIFY beats verified, synthetic is kept next to it, and both are reported. A proposed fact counts as VERIFY because the owner has not decided it. Without any fact the status is ok.
+    Rule: VERIFY beats verified, synthetic is kept next to it, and both are reported. A proposed fact counts as VERIFY because the owner has not decided it. Without any fact the status is ok. The statuses of results can be combined again: "VERIFY+synthetic" counts as VERIFY and synthetic, the letter case does not matter, and one text instead of a list is one status (not its letters).
 
     Args:
-        statuses: The statuses of the facts the result used (verified, VERIFY, synthetic or proposed).
+        statuses: The statuses of the facts the result used (verified, VERIFY, synthetic or proposed), or the statuses of results (ok, synthetic, VERIFY, VERIFY+synthetic).
 
     Returns:
         str: "ok", "synthetic", "VERIFY" or "VERIFY+synthetic".
@@ -39,8 +40,9 @@ def combine_status(statuses: Iterable[str]) -> str:
         >>> combine_status(["verified", "VERIFY"]), combine_status([]), combine_status(["proposed", "synthetic"])
         ('VERIFY', 'ok', 'VERIFY+synthetic')
     """
-    s = set(statuses)
-    verify, synth = "VERIFY" in s or "proposed" in s, "synthetic" in s
+    items = [statuses] if isinstance(statuses, str) else statuses
+    s = {part.strip().lower() for item in items if isinstance(item, str) for part in item.split("+")}
+    verify, synth = "verify" in s or "proposed" in s, "synthetic" in s
     return "VERIFY+synthetic" if verify and synth else "VERIFY" if verify else "synthetic" if synth else "ok"
 
 

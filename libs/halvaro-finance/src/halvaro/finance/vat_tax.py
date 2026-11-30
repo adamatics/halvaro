@@ -51,6 +51,11 @@ def _period_pairs(frame: pd.DataFrame) -> pd.Series:
     return per
 
 
+_VAT_RETURN_COLUMNS = ["le_key", "period", "currency", "output_vat_domestic", "output_vat_acquisition_eu", "output_vat_acquisition_non_eu", "input_vat_domestic", "input_vat_acquisition_eu",
+                       "input_vat_acquisition_non_eu", "input_vat_import", "total_output_vat", "total_input_vat", "vat_payable", "taxable_base_domestic_sales", "taxable_base_acquisitions_eu",
+                       "taxable_base_acquisitions_non_eu", "taxable_base_domestic_purchases"]
+
+
 @staged(sources=("finance.journal_line.le_key", "finance.journal_line.gl_key", "finance.journal_line.period", "finance.journal_line.amount", "finance.journal_line.vat_code",
                  "finance.journal_line.vat_base", "finance.journal_line.currency"), facts=_BOX_FACTS, oracle="py:tests/test_finance_reporting.py::test_vat_returns_equal_vat_coded_lines")
 def vat_return_from_ledger(journal_line: pd.DataFrame, *, boxes: dict[str, Any] = _BOXES) -> Envelope:
@@ -58,7 +63,7 @@ def vat_return_from_ledger(journal_line: pd.DataFrame, *, boxes: dict[str, Any] 
 
     Rule: output boxes read the credit side of the output accounts (GL-4710, GL-4720) and input boxes the debit side of the input accounts (GL-2510, GL-2520), each box by its VAT codes. The taxable base
     of a box is the sum of vat_base of its lines. vat_payable = total_output_vat less total_input_vat. Every month from the first to the last period of the entity is listed, a month without lines
-    has zeros. The box layout is a generator placeholder (fact frep.vat.boxes, status VERIFY) and its status is carried in the envelope.
+    has zeros. The box layout is a generator placeholder (fact frep.vat.boxes, status VERIFY) and its status is carried in the envelope. A line on an account of the boxes whose VAT code belongs to no box of that account is not in the return; the warnings of the envelope say how many and which codes. An empty frame gives an empty frame with the columns below.
 
     Args:
         journal_line: Frame finance.journal_line with le_key, gl_key, period (text like 2025-02), amount (debit positive), vat_code, vat_base and currency.
@@ -118,8 +123,15 @@ def vat_return_from_ledger(journal_line: pd.DataFrame, *, boxes: dict[str, Any] 
                          "total_output_vat": out_t / 100, "total_input_vat": in_t / 100, "vat_payable": (out_t - in_t) / 100, "taxable_base_domestic_sales": bases["output_domestic"] / 100,
                          "taxable_base_acquisitions_eu": bases["output_acquisition_eu"] / 100, "taxable_base_acquisitions_non_eu": bases["output_acquisition_non_eu"] / 100,
                          "taxable_base_domestic_purchases": bases["input_domestic"] / 100})
-    return make_envelope(pd.DataFrame(rows), "halvaro.finance.vat_tax.vat_return_from_ledger", facts=facts, sources=("finance.journal_line",),
-                         warnings=("the box layout is a generator placeholder, not the official form of either country",))
+    placed = pd.Series(False, index=c.index)
+    for gls, codes in boxes.values():
+        placed |= c["gl"].isin(gls) & c["code"].isin(codes)
+    lost = c[c["gl"].isin({g for gls, _ in boxes.values() for g in gls}) & ~placed]
+    notes: tuple[str, ...] = ("the box layout is a generator placeholder, not the official form of either country",)
+    if len(lost):
+        codes, entities = ", ".join(sorted(set(lost["code"]))), ", ".join(sorted(set(lost["le_key"])))
+        notes += (f"{len(lost)} lines on the accounts of the boxes have a VAT code that belongs to no box of that account and are not in the return (codes {codes}; entities {entities}); check the codes or pass boxes",)
+    return make_envelope(pd.DataFrame(rows, columns=_VAT_RETURN_COLUMNS), "halvaro.finance.vat_tax.vat_return_from_ledger", facts=facts, sources=("finance.journal_line",), warnings=notes)
 
 
 @staged(sources=("finance.journal_line.le_key", "finance.journal_line.gl_key", "finance.journal_line.period", "finance.journal_line.amount", "finance.journal_line.vat_code",
@@ -151,7 +163,7 @@ def vat_code_check(journal_line: pd.DataFrame, *, min_base: float = 1000.0, rati
         the rate facts. Typed form: ViolationRow.from_frame(envelope.value), one frozen model per row.
 
     Raises:
-        FrameError: a column is missing, a tolerance is negative or not a number, or a period is not text like 2025-02.
+        FrameError: a column is missing, a tolerance is negative or not a number, a period is not text like 2025-02, or an amount or a VAT base is text that is no number.
         StageRefusal: a source of the function is above the stage of the context.
 
     Example:
@@ -171,6 +183,10 @@ def vat_code_check(journal_line: pd.DataFrame, *, min_base: float = 1000.0, rati
     """
     _need(journal_line, ["le_key", "gl_key", "period", "amount", "vat_code", "vat_base", "source"], "finance.journal_line")
     journal_line = journal_line.reset_index(drop=True)
+    try:        # a column that holds only nulls arrives from JSON as object (None): numbers and nulls become float, text that is no number is named
+        journal_line = journal_line.assign(amount=pd.to_numeric(journal_line["amount"]), vat_base=pd.to_numeric(journal_line["vat_base"]))
+    except (TypeError, ValueError) as e:
+        raise FrameError(f"finance.journal_line amount and vat_base must hold numbers or nulls: {e}") from e
     per = _period_pairs(journal_line)
     facts = {c: fact(f"fin.vat.{c}.standard_rate") for c in ("DK", "DE")}
     gl = journal_line["gl_key"].astype(str)
@@ -204,6 +220,9 @@ def vat_code_check(journal_line: pd.DataFrame, *, min_base: float = 1000.0, rati
     return make_envelope(violations.frame(rows), "halvaro.finance.vat_tax.vat_code_check", facts=list(facts.values()), sources=("finance.journal_line",))
 
 
+_VAT_SETTLEMENT_COLUMNS = ["le_key", "period", "vat_payable", "payment_month", "paid_signed", "paid_date", "settlement_difference", "stored_difference", "agrees", "day_agrees"]
+
+
 @staged(sources=("finance-reporting.vat_return.le_key", "finance-reporting.vat_return.period", "finance-reporting.vat_return.vat_payable", "finance-reporting.vat_return.settlement_difference",
                  "finance.payment.le_key", "finance.payment.payment_date", "finance.payment.direction", "finance.payment.amount", "finance.payment.description"),
         facts=("fin.vat.DK.payment_day_of_next_month", "fin.vat.DE.payment_day_of_next_month"), oracle="py:tests/test_finance_reporting.py::test_vat_return_settlement_and_status")
@@ -228,7 +247,7 @@ def vat_settlement(vat_return: pd.DataFrame, payment: pd.DataFrame, *, descripti
         Typed form: VatSettlementRow.from_frame(envelope.value), one frozen model per row.
 
     Raises:
-        FrameError: a column is missing, a period is not text like 2025-02, an entity has no country, a VAT payment has no date or a direction other than outgoing or incoming, or an entity
+        FrameError: a column is missing, a period is not text like 2025-02, a return repeats its entity and period, an entity has no country, a VAT payment has no date or amount or a direction other than outgoing or incoming, or an entity
             has more than one VAT payment in a month.
         StageRefusal: a source of the function is above the stage of the context.
 
@@ -245,6 +264,8 @@ def vat_settlement(vat_return: pd.DataFrame, payment: pd.DataFrame, *, descripti
     """
     _need(vat_return, ["le_key", "period", "vat_payable", "settlement_difference"], "finance-reporting.vat_return")
     _need(payment, ["le_key", "payment_date", "direction", "amount", "description"], "finance.payment")
+    if vat_return.duplicated(["le_key", "period"]).any():
+        raise FrameError("finance-reporting.vat_return has more than one row for an entity and period; there is one return per entity and month")
     vat_return = vat_return.assign(period=vat_return["period"].astype(str))
     if vat_return["period"].isna().any() or not vat_return["period"].str.fullmatch(r"\d{4}-(0[1-9]|1[0-2])").all():
         raise FrameError("finance-reporting.vat_return.period must be text like 2025-02 on every row")
@@ -253,6 +274,8 @@ def vat_settlement(vat_return: pd.DataFrame, payment: pd.DataFrame, *, descripti
     p = payment[payment["description"].isin([description] if isinstance(description, str) else list(description))]
     if p["payment_date"].isna().any():
         raise FrameError("a VAT payment has no payment date")
+    if p["amount"].isna().any():
+        raise FrameError(f"{int(p['amount'].isna().sum())} VAT payments have a null amount; the ledger has no null amounts")
     if p["direction"].isin(["outgoing", "incoming"]).all() is False or not p["direction"].isin(["outgoing", "incoming"]).all():
         raise FrameError("payment direction must be outgoing or incoming")
     pd_ = pd.to_datetime(p["payment_date"])
@@ -276,7 +299,7 @@ def vat_settlement(vat_return: pd.DataFrame, payment: pd.DataFrame, *, descripti
         rows.append({"le_key": r['le_key'], "period": r['period'], "vat_payable": float(r['vat_payable']), "payment_month": nxt, "paid_signed": None if q is None else float(q["signed"]), "paid_date": None if q is None else q["day"],
                      "settlement_difference": diff, "stored_difference": None if pd.isna(stored) else float(stored),
                      "agrees": pd.NA if diff is None else (bool(pd.isna(stored)) is False and abs(diff - float(stored)) <= tolerance), "day_agrees": day_ok})
-    return make_envelope(pd.DataFrame(rows), "halvaro.finance.vat_tax.vat_settlement", facts=list(facts.values()), sources=("finance-reporting.vat_return", "finance.payment"))
+    return make_envelope(pd.DataFrame(rows, columns=_VAT_SETTLEMENT_COLUMNS), "halvaro.finance.vat_tax.vat_settlement", facts=list(facts.values()), sources=("finance-reporting.vat_return", "finance.payment"))
 
 
 @staged(sources=("finance-reporting.vat_return.le_key", "finance-reporting.vat_return.period", "finance-reporting.vat_return.filing_due_date"),

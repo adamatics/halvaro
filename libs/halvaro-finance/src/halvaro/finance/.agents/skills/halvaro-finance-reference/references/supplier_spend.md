@@ -22,7 +22,7 @@ pandas.DataFrame with sup_key, category, n_invoices and spend_dkk, sorted by sup
 
 ## Raises
 
-FrameError: a column is missing, a supplier or an invoice key is duplicated, start is after end, or an invoice is from a supplier that is not in the supplier frame.
+FrameError: a column is missing, a supplier or an invoice key is duplicated, start is after end, an invoice type is neither invoice nor credit_note, or an invoice is from a supplier that is not in the supplier frame.
 PeriodError: start or end is a number, not a date, an unreadable text or has a time zone.
 StageRefusal: a source of the function is above the stage of the context.
 

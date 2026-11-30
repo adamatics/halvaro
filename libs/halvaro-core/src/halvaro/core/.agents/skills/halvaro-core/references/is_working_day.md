@@ -19,6 +19,7 @@ bool: True on a working day, False on a weekend or a public holiday.
 
 ## Raises
 
+PeriodError: day is not a date (a date, a Timestamp or a text YYYY-MM-DD is).
 UnknownRegion: the region is none of DK, DE-HH and DE-NI.
 
 ## Example

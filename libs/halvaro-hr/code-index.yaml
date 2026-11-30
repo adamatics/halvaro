@@ -1,6 +1,36 @@
 functions:
 - deprecated: null
   facts: []
+  id: halvaro.hr.apiframes.load_hr_frames
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - client
+  - tables
+  - period
+  - as_of
+  - people
+  - project
+  - options
+  restricted: []
+  since: 1.1.0
+  sources:
+  - hr.employee.emp_key
+  - hr.employment_term.emp_key
+  - hr.leave_record.lv_key
+  - hr.allocation.alc_key
+  - hr.team.team_key
+  - hr.role.role_key
+  - hr.grade.gra_key
+  - hr.site.site_key
+  - hr.department.dep_key
+  stage: day1
+  summary: Use this when you need the HR tables as frames from the HR API, in the
+    form that the functions of halvaro.hr take, without writing the paging and the
+    per person calls yourself.
+- deprecated: null
+  facts: []
   id: halvaro.hr.availability.allocation_hours
   kb: []
   kb_versions: []
@@ -1360,4 +1390,4 @@ functions:
   stage: day1
   summary: Use this when you want the experience ranking with the staffing status
     of each person on one or more dates.
-snapshot: 6003af6603e62041f2287625f4a646d2c06d1c9b8dded7d0dd813a9aa65bb987
+snapshot: 3df67b0bb41ccdb8ef48cf3ebfe09721cc9413e7af90eb308687645a9f7c9474

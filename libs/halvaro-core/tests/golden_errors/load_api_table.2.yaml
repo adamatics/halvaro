@@ -1,0 +1,11 @@
+# Golden error case of halvaro-core.load_api_table: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: load_api_table
+why: a key list for a path that has no place for the key
+args:
+- client
+- /employees
+kwargs:
+  keys:
+  - EMP-000001
+raises: ApiBadRequest
+message: keys are given but the path '/employees' has no {key} to put them in. Write the path like /employees/{key}/terms.

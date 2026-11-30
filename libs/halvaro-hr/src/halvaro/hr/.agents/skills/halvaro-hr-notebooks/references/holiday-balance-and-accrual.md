@@ -12,9 +12,15 @@ Notebook `notebooks/holiday-balance-and-accrual.ipynb` of halvaro-hr, as text wi
 | `holiday_balance` | you need the holiday balance of one person in one holiday year at the end of a month. | [holiday_balance](../../halvaro-hr-holiday/references/holiday_balance.md) |
 | `accrual_expected` | you need the holiday accrual a person should have per month, to compare with the ledger and find months that are missing or differ. | [accrual_expected](../../halvaro-hr-holiday/references/accrual_expected.md) |
 
+## Also uses (other libraries)
+
+| Library | Functions |
+|---|---|
+| halvaro-core | `fact` |
+
 ## Steps
 
-A holiday balance is carried-in days plus accrued days minus taken days. The ledger shows it month by month, the balance reads it at a date, and the accrual check compares the stored accrual with the rule. The notebook uses `holiday_ledger`, `holiday_balance` and `accrual_expected` of halvaro-hr and the function `fact` of halvaro-core. It builds its own small frames, so it needs no data.
+A holiday balance is carried-in days plus accrued days minus taken days. The ledger shows it month by month, the balance reads it at a date, and the accrual check compares the stored accrual with the rule. The notebook uses `holiday_ledger`, `holiday_balance` and `accrual_expected` of halvaro-hr and `fact` of halvaro-core, which reads the accrual rate and the annual days. It builds its own small frames, so it needs no data.
 
 ```python
 import datetime as dt

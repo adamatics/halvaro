@@ -1,0 +1,10 @@
+# Golden error case of halvaro-core.load_api_table: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: load_api_table
+why: a page size above the 200 rows the APIs give is refused before any call
+args:
+- client
+- /employees
+kwargs:
+  limit: 201
+raises: ApiBadRequest
+message: limit must be a whole number from 1 to 200, got 201. Pass a limit in that range; the Halvaro APIs refuse more.

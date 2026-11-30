@@ -27,7 +27,7 @@ Typed form: VatSettlementRow.from_frame(envelope.value), one frozen model per ro
 
 ## Raises
 
-FrameError: a column is missing, a period is not text like 2025-02, an entity has no country, a VAT payment has no date or a direction other than outgoing or incoming, or an entity
+FrameError: a column is missing, a period is not text like 2025-02, a return repeats its entity and period, an entity has no country, a VAT payment has no date or amount or a direction other than outgoing or incoming, or an entity
     has more than one VAT payment in a month.
 StageRefusal: a source of the function is above the stage of the context.
 
