@@ -16,6 +16,7 @@ from halvaro.core import FrameError
 from ._guard import staged
 from ._types import DateLike
 from .history import ExperienceNetwork
+from ._tail import value_text
 
 LABEL = "synthetic data"
 
@@ -96,7 +97,7 @@ def timeline_view(timeline: pd.DataFrame, attendance: pd.DataFrame | None = None
         f["n_invited"], f["n_present"] = key.map(a["n_invited"]), key.map(a["n_present"])
     if write_down is not None:
         if not {"date", "amount", "currency"} <= set(write_down):
-            raise FrameError("write_down needs date, amount and currency")
+            raise FrameError(f"write_down needs date, amount and currency (missing {sorted({'date', 'amount', 'currency'} - set(write_down))})")
         d = pd.Timestamp(write_down["date"])
         pos = float(f.loc[pd.to_datetime(f["date"]) <= d, "_pos"].max()) + 0.5 if (pd.to_datetime(f["date"]) <= d).any() else -0.5
         f = pd.concat([f, pd.DataFrame([{"date": d, "lane": "write_down", "label": f"{write_down['amount']:.0f} {write_down['currency']}", "source": "finance", "source_key": "", "_pos": pos}])], ignore_index=True)
@@ -203,7 +204,7 @@ def waterfall_view(lines: pd.DataFrame, *, from_type: str = "tender", to_type: s
         1"""
     _need(lines, ["prj_key", "type", "category", "amount", "currency"], "estimate lines")
     if from_type == to_type:
-        raise FrameError("from_type and to_type must differ")
+        raise FrameError(f"from_type and to_type must differ (both are {value_text(from_type)})")
     if lines["currency"].isna().any():
         raise FrameError("estimate lines with a null currency")
     x = lines[lines["type"].isin([from_type, to_type])].assign(category=lambda f: f["category"].fillna("(none)"))
@@ -301,7 +302,7 @@ def attendance_view(attendance: pd.DataFrame, *, by: str = "month", as_of: DateL
         ['all', 'all']"""
     _need(attendance, ["mtg_key", "date", "present"], "attendance")
     if by not in ("month", "year"):
-        raise FrameError("by is month or year")
+        raise FrameError(f"by is month or year (got {value_text(by)})")
     if attendance["present"].isna().any():
         raise FrameError("attendance.present has nulls")
     d = pd.to_datetime(attendance["date"])

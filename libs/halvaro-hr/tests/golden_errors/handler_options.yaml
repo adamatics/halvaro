@@ -1,0 +1,7 @@
+# Golden error case of halvaro-hr.handler_options: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: handler_options
+why: the position is a key, not a result of lapse_position
+args:
+- EMP-1
+raises: FrameError
+message: handler_options needs a LapsePosition, got str

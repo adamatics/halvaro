@@ -1,0 +1,36 @@
+name: Old days are used first; planned holiday before the deadline, then the fifth week, and the rest is at risk
+function: lapse_position
+cites: [dk/ferieloven/p-0006, dk/ferieloven/p-0021]
+by_hand: The year 2025/26 ends with 12.5 days. One day was taken in October 2026, so 11.5 old days are open. Two approved days fall in early December, before the deadline at the end of that month. Of the 9.5 left, the fifth week saves up to the fact value and the rest is at risk. The HR data carried 4 days into 2026/27 and dropped 8.5.
+let:
+  fifth: "=fact('legal.DK.holiday.carryover.default_max_days')"
+input:
+  ent:
+    columns: [emp_key, holiday_year, entitlement_days, carried_in_days, carry_over_agreement]
+    rows:
+      - [EMP-1, "2025/26", "=fact('legal.DK.holiday.annual_days')", 0.0, false]
+      - [EMP-1, "2026/27", "=fact('legal.DK.holiday.annual_days')", 4.0, false]
+  acc:
+    columns: [emp_key, holiday_year, period, accrued_days, taken_days]
+    rows:
+      - [EMP-1, "2025/26", "2026-08", 12.5, 0.0]
+      - [EMP-1, "2026/27", "2026-10", 0.0, 1.0]
+  leave:
+    columns: [emp_key, leave_type, status, start, end, days]
+    rows:
+      - [EMP-1, holiday, approved, 2026-12-07, 2026-12-08, 2.0]
+  emp_key: EMP-1
+  holiday_year: "2025/26"
+  as_of: 2026-11-30
+  taking_months: 4
+expect:
+  fields:
+    year_end_balance: 12.5
+    taken_since: 1.0
+    open_old_days: 11.5
+    planned_before_deadline: 2.0
+    fifth_week_days: "=min(9.5, fifth)"
+    at_risk_days: "=max(9.5 - fifth, 0)"
+    system_carried: 4.0
+    system_dropped: 8.5
+    deadline: "2026-12-31"

@@ -17,7 +17,8 @@ import pandas as pd
 from halvaro.core import FrameError
 
 # The units a field may carry. A number of days is "days", a yes or no is "flag".
-UNITS = ("days", "date", "month", "flag", "key", "label", "status", "text")
+# A number of people is "count"; a nested sequence of row models is "rows" (since 1.1, the lapse results).
+UNITS = ("days", "date", "month", "flag", "key", "label", "status", "text", "count", "rows")
 
 
 def _field(description: str, unit: str) -> Any:
@@ -73,6 +74,8 @@ def _coerce(type_text: str, value: Any) -> Any:
         return float(value)
     if type_text in ("bool", "bool | None"):
         return bool(value)
+    if type_text in ("int", "int | None"):
+        return int(value)
     return value
 
 
@@ -214,6 +217,111 @@ class HighCarryOverRow(_Row):
     legal_status: str = _field("Combined status of the legal facts behind the result (VERIFY, verified, synthetic or proposed).", "status")
 
 
+@dataclasses.dataclass(frozen=True)
+class PlannedHolidayRow(_Row):
+    """One approved holiday record after the date asked for, split at the deadline of the taking period (part of `planned_holiday_split` and `lapse_position`)."""
+
+    lv_key: str | None = _field("Key of the leave record (LV-); None when the frame has no lv_key column.", "key")
+    start: str = _field("First day of the record, as ISO text.", "date")
+    end: str = _field("Last day of the record, as ISO text.", "date")
+    days: float = _field("Days of the record.", "days")
+    before_deadline_days: float = _field("Days of the record on or before the deadline, counted from its start, one per weekday; rounded to 2 decimals.", "days")
+    after_deadline_days: float = _field("Days of the record after the deadline: days minus before_deadline_days, rounded to 2 decimals.", "days")
+
+
+@dataclasses.dataclass(frozen=True)
+class PlannedHolidaySplit(_Result):
+    """Result of `planned_holiday_split`: approved holiday of one person after a date, split at a deadline."""
+
+    emp_key: str = _field("Key of the person (EMP-).", "key")
+    deadline: str | None = _field("The deadline the records are split at, as ISO text; None when it is not known and every day counts as after it.", "date")
+    before_deadline_days: float = _field("Approved days on or before the deadline, rounded to 2 decimals.", "days")
+    after_deadline_days: float = _field("Approved days after the deadline, rounded to 2 decimals.", "days")
+    records: tuple[PlannedHolidayRow, ...] = _field("The records counted, in the order of the frame.", "rows")
+
+
+@dataclasses.dataclass(frozen=True)
+class LapsePosition(_Row):
+    """Result of `lapse_position`: what is left of one person's Danish holiday year at a date under the law, against what the HR system carried into the next year."""
+
+    emp_key: str = _field("Key of the person (EMP-).", "key")
+    holiday_year: str = _field("Label of the holiday year whose taking period is looked at.", "label")
+    next_holiday_year: str = _field("Label of the holiday year that follows it.", "label")
+    as_of: str = _field("Date asked for, as ISO text.", "date")
+    year_end_carried_in_days: float = _field("Days carried into the holiday year (holiday_balance at its last day).", "days")
+    year_end_accrued_days: float = _field("Days accrued in the holiday year (holiday_balance at its last day).", "days")
+    year_end_taken_days: float = _field("Days taken in the holiday year (holiday_balance at its last day).", "days")
+    year_end_balance: float = _field("Balance at the last day of the holiday year: carried in plus accrued minus taken, rounded to 2 decimals.", "days")
+    taken_since: float = _field("Days taken in the next holiday year from its first month to the month of as_of.", "days")
+    open_old_days: float = _field("Days of the holiday year still open: max(year_end_balance - taken_since, 0); old days are used first.", "days")
+    planned_before_deadline: float = _field("Approved holiday after as_of on or before the deadline.", "days")
+    planned_after_deadline: float = _field("Approved holiday after the deadline (every approved day when the deadline is not known).", "days")
+    fifth_week_days: float = _field("Open days beyond the planned ones that the fifth-week rule can save: min(max(open_old_days - planned_before_deadline, 0), fifth-week fact).", "days")
+    at_risk_days: float = _field("Open days that neither planned holiday nor the fifth week covers: max(open_old_days - planned_before_deadline - fifth-week fact, 0).", "days")
+    system_carried: float = _field("carried_in_days of the next holiday year in the HR data; 0 without a row.", "days")
+    system_dropped: float = _field("Days the HR data dropped at the turn of the year: max(year_end_balance - system_carried, 0).", "days")
+    carry_over_agreement: bool = _field("True when the next holiday year's row has a carry-over agreement.", "flag")
+    deadline: str | None = _field("Last day of the taking period, as ISO text; None when the number of months is not known.", "date")
+    days_left: int | None = _field("Days from as_of to the deadline; None without a deadline.", "count")
+    flags: tuple[str, ...] = _field("Keys of the flags that apply, in this order: dropped, house_rule, review_list, approved_after.", "key")
+    planned: tuple[PlannedHolidayRow, ...] = _field("The approved records after as_of, split at the deadline.", "rows")
+    fifth_week_cap_days: float = _field("Value of the fifth-week fact used (legal.DK.holiday.carryover.default_max_days).", "days")
+    review_threshold_days: float = _field("Carried-in days above which the review_list flag is set (default: the policy fact policy.holiday.high_carry_over_days).", "days")
+    legal_status: str = _field("Combined status of the legal facts behind the result (VERIFY, verified, synthetic or proposed).", "status")
+
+
+@dataclasses.dataclass(frozen=True)
+class LapseFlagCount(_Result):
+    """How many people of a group carry one flag of `lapse_position` (part of `lapse_summary`)."""
+
+    flag: str = _field("Key of the flag.", "key")
+    people: int = _field("People with the flag.", "count")
+
+
+@dataclasses.dataclass(frozen=True)
+class DepartmentLapse(_Result):
+    """One department of `lapse_summary`."""
+
+    department: str = _field("Name of the department; 'unknown' when the person has none in the mapping.", "label")
+    people: int = _field("People of the department in the positions.", "count")
+    people_open: int = _field("People with open days (open_old_days at least 0.005).", "count")
+    open_days: float = _field("Open days of those people, summed to 2 decimals.", "days")
+    average_open: float = _field("open_days divided by people_open, to 1 decimal half up; 0 when nobody has open days.", "days")
+    people_at_risk: int = _field("People with days at risk.", "count")
+    at_risk_days: float = _field("Days at risk, summed to 2 decimals.", "days")
+    flags: tuple[LapseFlagCount, ...] = _field("People per flag in the department.", "rows")
+
+
+@dataclasses.dataclass(frozen=True)
+class LapseSummary(_Result):
+    """Result of `lapse_summary`: counts and days over a list of lapse positions."""
+
+    department: str | None = _field("The department the positions were filtered to; None for all.", "label")
+    people: int = _field("People in the positions.", "count")
+    people_open: int = _field("People with open days (open_old_days at least 0.005).", "count")
+    open_days: float = _field("Open days of those people, summed to 2 decimals.", "days")
+    median_open: float = _field("Median of the open days of those people, to 1 decimal half up.", "days")
+    max_open: float = _field("Largest open days of one person, to 1 decimal half up.", "days")
+    people_over: tuple[tuple[float, int], ...] = _field("(bin, people with open days strictly above the bin) for each report bin.", "rows")
+    people_at_risk: int = _field("People with days at risk.", "count")
+    at_risk_days: float = _field("Days at risk, summed to 2 decimals.", "days")
+    people_dropped: int = _field("People for whom the HR data dropped more than 0.1 day.", "count")
+    dropped_days: float = _field("Days dropped for those people, summed to 2 decimals.", "days")
+    people_with_agreement: int = _field("People whose next holiday year has a carry-over agreement.", "count")
+    flags: tuple[LapseFlagCount, ...] = _field("People per flag, in the order of the flags of lapse_position.", "rows")
+    by_department: tuple[DepartmentLapse, ...] = _field("One row per department, most days at risk first, then most open days, then the name.", "rows")
+
+
+@dataclasses.dataclass(frozen=True)
+class HandlerOption(_Result):
+    """One option the handler has for a person's open days (part of `handler_options`)."""
+
+    key: str = _field("Key of the option: plan, transfer, payout or nothing.", "key")
+    settles_days: float = _field("Days this option settles.", "days")
+    deadline: str | None = _field("The deadline the option is measured against, as ISO text; None when it is not known.", "date")
+    rules: tuple[str, ...] = _field("Ids of the provisions behind the option in kb-dk-law-hr.", "key")
+
+
 def _column(kind: str, values: list[Any]) -> Any:
     """One column of the frame form: float64, bool, nullable boolean or object, from the declared type of the field."""
     if kind in ("float", "float | None"):
@@ -346,6 +454,13 @@ class LeaveLedgerRows(_Rows[LeaveLedgerRow]):
     model = LeaveLedgerRow
 
 
+class LapsePositions(_Rows[LapsePosition]):
+    """Result of `lapse_positions`: immutable sequence of `LapsePosition`, in the order of the keys asked for. `policy_status` names the status of the review threshold fact when its default was used."""
+
+    __slots__ = ()
+    model = LapsePosition
+
+
 class HighCarryOverRows(_Rows[HighCarryOverRow]):
     """Result of `high_carry_over`: immutable sequence of `HighCarryOverRow`, sorted by emp_key. `policy_status` names the status of the threshold fact when its default was used."""
 
@@ -362,6 +477,11 @@ RESULT_MODELS: dict[str, type[_Result]] = {
     "accrual_expected": AccrualRow,
     "leave_vs_ledger": LeaveLedgerRow,
     "high_carry_over": HighCarryOverRow,
+    "planned_holiday_split": PlannedHolidaySplit,
+    "lapse_position": LapsePosition,
+    "lapse_positions": LapsePosition,
+    "lapse_summary": LapseSummary,
+    "handler_options": HandlerOption,
 }
 
 # Function name to the container of its result (the six functions that returned a frame before 1.0).
@@ -372,4 +492,5 @@ RESULT_CONTAINERS: dict[str, type[_Rows[Any]]] = {
     "accrual_expected": AccrualRows,
     "leave_vs_ledger": LeaveLedgerRows,
     "high_carry_over": HighCarryOverRows,
+    "lapse_positions": LapsePositions,
 }

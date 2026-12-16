@@ -1,0 +1,13 @@
+# Golden error case of halvaro-hr.lapse_position: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: lapse_position
+why: a German label has no Danish taking period
+args:
+- frame: {}
+- frame: {}
+- frame: {}
+- EMP-1
+- "2026"
+- 2026-11-30
+- 4
+raises: FrameError
+message: holiday year '2026' is not a DK label; the lapse functions cover the Danish taking period only

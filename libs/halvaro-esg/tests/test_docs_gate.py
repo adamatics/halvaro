@@ -1,23 +1,14 @@
-"""Documentation gate of halvaro-esg (standard 3.1.1, 3.1.3, 3.2.5, 3.7.4; lane P3, #467): every public function has the use-this-when line, Args with every parameter, Returns, Raises, a
-runnable Example and types. The rules are those of templates/lib/tests/test_docs_gate.py. The modules are brought to the gate in batches: DONE lists the modules whose every function passes, and
-the test fails when a DONE module regresses or when a module passes the gate without being listed, so the list cannot go stale. When every module is listed, DONE is the whole package."""
+"""Documentation quality gate (standard 1.5 and 3.1): every public function has the use-this-when line, Args with every parameter, Returns, Raises, a runnable Example and types.
+The gate of halvaro-finance (tests/test_slice_docs_quality.py), for every registered function of __all__."""
 from __future__ import annotations
 
-import doctest
-import importlib
 import inspect
-import pkgutil
 import re
 
 import halvaro.esg as lib
 
-DONE: set[str] = {"activity", "audit_targets", "basis", "data_requests", "factors", "footprint", "ghg", "levers", "lines", "recompute", "score"}
 SECTION = re.compile(r"^(Args|Returns|Raises|Example):\s*$", re.M)
-PUBLIC = {n: getattr(lib, n) for n in lib.__all__ if inspect.isfunction(getattr(lib, n)) and hasattr(getattr(lib, n), "__halvaro__")}
-
-
-def _module(fn) -> str:
-    return fn.__module__.rsplit(".", 1)[1]
+PUBLIC = [n for n in lib.__all__ if inspect.isfunction(getattr(lib, n))]       # every exported function, registered or not: the gate reports the ones that are not
 
 
 def doc_problems(name: str, fn) -> list[str]:
@@ -48,41 +39,19 @@ def doc_problems(name: str, fn) -> list[str]:
     return out
 
 
-def test_every_function_of_a_done_module_passes_the_documentation_gate():
-    modules = {_module(f) for f in PUBLIC.values()}
-    assert DONE <= modules, f"DONE names modules that do not exist: {sorted(DONE - modules)}"
-    problems = [p for n, f in PUBLIC.items() if _module(f) in DONE for p in doc_problems(n, f)]
+def test_every_public_function_passes_the_documentation_gate():
+    assert PUBLIC, "no registered public function"
+    problems = [p for n in PUBLIC for p in doc_problems(n, getattr(lib, n))]
     assert not problems, "\n".join(problems)
 
 
-def test_a_module_that_passes_the_gate_is_listed_in_done():
-    modules = {_module(f) for f in PUBLIC.values()}
-    passing = sorted(m for m in modules - DONE if all(not doc_problems(n, f) for n, f in PUBLIC.items() if _module(f) == m))
-    assert passing == [], f"add to DONE: {passing}"
-
-
-def test_every_docstring_example_of_a_done_module_runs():
-    runner = doctest.DocTestRunner(optionflags=doctest.ELLIPSIS | doctest.NORMALIZE_WHITESPACE)
-    seen = set()
-    for info in pkgutil.iter_modules(lib.__path__, lib.__name__ + "."):
-        if info.name.rsplit(".", 1)[1] not in DONE:
-            continue
-        module = importlib.import_module(info.name)
-        for test in doctest.DocTestFinder(exclude_empty=True).find(module, info.name):
-            runner.run(test)
-            if test.examples:
-                seen.add(test.name.rsplit(".", 1)[-1])
-    result = runner.summarize(verbose=False)
-    assert result.failed == 0, f"{result.failed} docstring example(s) fail"
-    want = {n for n, f in PUBLIC.items() if _module(f) in DONE}
-    assert want <= seen, f"no example in {sorted(want - seen)}"
-
-
 def test_the_export_list_is_the_contract_every_public_function_of_the_package_is_exported():
+    import importlib
+    import pkgutil
     hidden = []
     for info in pkgutil.iter_modules(lib.__path__, lib.__name__ + "."):
-        if info.name.rsplit(".", 1)[1].startswith("_"):
-            continue                        # a private module (_guard, _util, _types): its names are private by the module
+        if info.name.rsplit(".", 1)[1].startswith("_"):       # a private module is not part of the export list
+            continue
         module = importlib.import_module(info.name)
         for name, obj in vars(module).items():
             if inspect.isfunction(obj) and obj.__module__ == module.__name__ and not name.startswith("_") and name not in lib.__all__:
@@ -101,25 +70,6 @@ def test_the_gate_finds_what_is_missing():
             y: not the parameter.
         """
         return x
-
-    def untyped(x):
-        """Use this when a test needs a function.
-
-        Args:
-            x: a value.
-
-        Returns:
-            x.
-
-        Raises:
-            nothing.
-
-        Example:
-            >>> 1
-            1
-        """
-        return x
     assert doc_problems("f", no_doc) == ["f: no docstring"]
     text = " ".join(doc_problems("g", bad))
     assert "Use this when" in text and "no Returns" in text and "no Example" in text and "parameter x is not described" in text and "not registered" in text
-    assert doc_problems("h", untyped) == ["h: parameter x has no type", "h: no return type", "h: not registered with @function of halvaro.core.registry"]

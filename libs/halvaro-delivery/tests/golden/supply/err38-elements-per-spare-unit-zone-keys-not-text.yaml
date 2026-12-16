@@ -18,7 +18,7 @@ args:
   - 5
 raises:
   error: FrameError
-  message: zone_keys are text keys without nulls
+  message: zone_keys are text keys without nulls (got [5])
   names:
   - zone_keys
   - text keys

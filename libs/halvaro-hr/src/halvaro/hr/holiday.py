@@ -5,7 +5,9 @@ import calendar
 import datetime as dt
 import re
 import warnings
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from decimal import ROUND_HALF_UP, Decimal
+from statistics import median
 from typing import Any, cast
 
 import pandas as pd
@@ -16,10 +18,18 @@ from .holiday_results import (
     AccrualRows,
     CarryOverProjectionRows,
     CarryOverRows,
+    DepartmentLapse,
+    HandlerOption,
     HighCarryOverRows,
     HolidayBalance,
+    LapseFlagCount,
+    LapsePosition,
+    LapsePositions,
+    LapseSummary,
     LeaveLedgerRows,
     LedgerRows,
+    PlannedHolidayRow,
+    PlannedHolidaySplit,
 )
 from .org import PolicyDefault, _unique_key, policy_number
 
@@ -548,3 +558,385 @@ def high_carry_over(ent: pd.DataFrame, holiday_year: str = "2026/27", country: s
     out = r[["emp_key", "holiday_year", "carried_in_days", "carry_over_agreement"]].sort_values("emp_key").reset_index(drop=True)
     out["legal_status"] = _legal_status(*_LABELS)
     return HighCarryOverRows.from_frame(out, policy_status=used)
+
+
+# ---- Lapse at the end of the Danish taking period (since 1.1.0, harvested from the HR case desk, issue #833) ----------------------------------------------------------------------------
+
+_LEAVE = ("hr.leave_record.emp_key", "hr.leave_record.leave_type", "hr.leave_record.status", "hr.leave_record.start", "hr.leave_record.end", "hr.leave_record.days",
+          "hr.leave_record.lv_key")
+_REVIEW = "policy.holiday.high_carry_over_days"
+_LAPSE_FACTS = (_CAP.format(c="DK"), _AGR, *_START_FACTS, *_LABELS)
+_EPS = 0.005                    # a number of days under half a hundredth is zero (the ledger holds two decimals)
+LAPSE_FLAGS = ("dropped", "house_rule", "review_list", "approved_after")
+_OPTION_RULES = {"plan": ("dk/ferieloven/p-0006",), "transfer": ("dk/ferieloven/p-0021",), "payout": ("dk/ferieloven/p-0023", "dk/ferieloven/p-0024"),
+                 "nothing": ("dk/ferieloven/p-0034",)}
+
+
+def _r2(x: float) -> float:
+    """Days to two decimals, half up, as the ledger and the database round."""
+    return float(Decimal(repr(float(x))).quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
+def _r1(x: float) -> float:
+    """Days to one decimal, half up, from their two-decimal value (592.55 is 592.6, as PostgreSQL rounds a numeric)."""
+    return float(Decimal(str(_r2(x))).quantize(Decimal("0.1"), ROUND_HALF_UP))
+
+
+def _dsum(values: Iterable[float]) -> float:
+    """A sum of day counts without float drift: each to two decimals, added exactly."""
+    return float(sum((Decimal(str(_r2(v))) for v in values), Decimal(0)))
+
+
+def _weekdays(a: dt.date, b: dt.date) -> int:
+    """Monday to Friday from a to b, both included (0 when b is before a)."""
+    if b < a:
+        return 0
+    n = (b - a).days + 1
+    full, rest = divmod(n, 7)
+    return full * 5 + sum(1 for i in range(rest) if (a + dt.timedelta(days=full * 7 + i)).weekday() < 5)
+
+
+def _dk_label(label: str) -> None:
+    if _country_of_label(label) != "DK":
+        raise FrameError(f"holiday year {label!r} is not a DK label; the lapse functions cover the Danish taking period only")
+
+
+@function(since="1.1.0", facts=_START_FACTS + _LABELS, oracle="py:../libs/halvaro-hr/tests/test_holiday_lapse.py::test_taking_deadline_by_hand")
+def taking_deadline(holiday_year: str, taking_months: int) -> dt.date:
+    """Use this when you need the last day of the taking period of a Danish holiday year.
+
+    Rule: the taking period is the holiday year plus the following months (ferieloven § 6 stk. 1); the deadline is the last day of the month that lies taking_months after the last month of
+    the holiday year (holiday_year_bounds). The number of months is given by the caller, read from the law; the library holds no fact for it.
+
+    Args:
+        holiday_year: Danish holiday year label, for example "2025/26".
+        taking_months: Months of the taking period after the holiday year, 0 or more.
+
+    Returns:
+        The deadline as a date.
+
+    Raises:
+        FrameError: the label is not a Danish label, or taking_months is negative.
+
+    Example:
+        >>> from halvaro.hr import holiday_year_bounds, taking_deadline
+        >>> last_day = holiday_year_bounds("2025/26")[1]
+        >>> taking_deadline("2025/26", 0) == last_day
+        True
+        >>> taking_deadline("2025/26", 4) > last_day
+        True
+    """
+    _dk_label(holiday_year)
+    if isinstance(taking_months, bool) or not isinstance(taking_months, int) or taking_months < 0:
+        raise FrameError(f"taking_months must be a whole number of 0 or more, it is {taking_months!r}")
+    last = holiday_year_bounds(holiday_year)[1]
+    m = last.month - 1 + taking_months
+    y, m = last.year + m // 12, m % 12 + 1
+    return dt.date(y, m, calendar.monthrange(y, m)[1])
+
+
+@function(since="1.1.0", sources=_LEAVE, oracle="py:../libs/halvaro-hr/tests/test_holiday_lapse.py::test_planned_split_by_hand")
+def planned_holiday_split(leave: pd.DataFrame, emp_key: str, deadline: dt.date | None, as_of: dt.date) -> PlannedHolidaySplit:
+    """Use this when you need a person's approved holiday after a date, split into the days on or before a deadline and the days after it.
+
+    Rule: approved holiday records (leave_type holiday, status approved) that end after as_of are counted. A record that ends on or before the deadline counts all its days before it, one
+    that starts after it counts all after it. A record across the deadline counts its days from its start, one per weekday: min(days, weekdays from start to the deadline) fall before it.
+    A public holiday before the deadline is not taken out. Without a deadline every day counts as after it.
+
+    Args:
+        leave: Leave frame (hr.leave_record) with emp_key, leave_type, status, start, end, days; lv_key is used when present.
+        emp_key: Key of the person (EMP-).
+        deadline: Last day of the taking period, or None when it is not known.
+        as_of: Records that end on or before this date are left out.
+
+    Returns:
+        PlannedHolidaySplit: emp_key, deadline (ISO text or None), before_deadline_days, after_deadline_days (days, 2 decimals) and records, one PlannedHolidayRow per counted record
+        (lv_key, start, end, days, before_deadline_days, after_deadline_days).
+
+    Raises:
+        FrameError: the frame lacks a required column.
+
+    Example:
+        >>> import datetime as dt
+        >>> import pandas as pd
+        >>> from halvaro.hr import planned_holiday_split
+        >>> leave = pd.DataFrame({"emp_key": ["EMP-1"], "leave_type": ["holiday"], "status": ["approved"], "start": [dt.date(2026, 12, 28)],
+        ...                       "end": [dt.date(2027, 1, 4)], "days": [5.0]})
+        >>> s = planned_holiday_split(leave, "EMP-1", dt.date(2026, 12, 31), dt.date(2026, 11, 30))
+        >>> s.before_deadline_days, s.after_deadline_days
+        (4.0, 1.0)
+    """
+    _need(leave, ["emp_key", "leave_type", "status", "start", "end", "days"], "hr.leave_record")
+    rows = leave[(leave["emp_key"] == emp_key) & (leave["leave_type"] == "holiday") & (leave["status"] == "approved")]
+    before = after = 0.0
+    out = []
+    has_key = "lv_key" in rows.columns
+    for r in rows.to_dict("records"):
+        start, end, days = pd.Timestamp(r["start"]).date(), pd.Timestamp(r["end"]).date(), float(r["days"])
+        if end <= as_of:
+            continue
+        if deadline is None or start > deadline:
+            b = 0.0
+        elif end <= deadline:
+            b = days
+        else:
+            b = min(days, float(_weekdays(start, deadline)))
+        before, after = before + b, after + days - b
+        out.append(PlannedHolidayRow(lv_key=str(r["lv_key"]) if has_key and r["lv_key"] is not None else None, start=start.isoformat(), end=end.isoformat(), days=days,
+                                     before_deadline_days=_r2(b), after_deadline_days=_r2(days - b)))
+    return PlannedHolidaySplit(emp_key=emp_key, deadline=deadline.isoformat() if deadline else None, before_deadline_days=_r2(before), after_deadline_days=_r2(after),
+                               records=tuple(out))
+
+
+def _next_label(label: str) -> str:
+    return holiday_year_label("DK", holiday_year_bounds(label)[1] + dt.timedelta(days=1))
+
+
+def _lapse_flags(p: dict[str, Any], fifth: float, review: float) -> tuple[str, ...]:
+    """The keys of the four flags in their order: dropped by the HR data, carried beyond the law, above the review threshold, approved after the deadline while days are at risk."""
+    keys = []
+    if p["system_dropped"] > 0.1:
+        keys.append("dropped")
+    if p["system_carried"] > fifth + 1e-9:
+        keys.append("house_rule")
+    if p["system_carried"] > review + 1e-9:
+        keys.append("review_list")
+    if p["planned_after_deadline"] > 0 and p["at_risk_days"] > 0:
+        keys.append("approved_after")
+    return tuple(keys)
+
+
+@function(since="1.1.0", sources=_ENT + _ACC + _LEAVE + ("hr.holiday_entitlement.entitlement_days",), facts=_LAPSE_FACTS + (_REVIEW,),
+          oracle="py:../libs/halvaro-hr/tests/test_holiday_lapse.py::test_lapse_position_by_hand")
+def lapse_position(ent: pd.DataFrame, acc: pd.DataFrame, leave: pd.DataFrame, emp_key: str, holiday_year: str, as_of: dt.date, taking_months: int | None,
+                   review_threshold: float | PolicyDefault = PolicyDefault(_REVIEW)) -> LapsePosition:
+    """Use this when you need what is left of one person's Danish holiday year at a date under the law, what is at risk at the deadline, and what the HR system dropped.
+
+    Rule: year_end_balance is holiday_balance at the last day of the holiday year. taken_since is the taken days of the next holiday year up to the month of as_of. Old days are used first:
+    open_old_days = max(year_end_balance - taken_since, 0). Approved holiday after as_of is split at the deadline (planned_holiday_split). The fifth-week fact
+    (legal.DK.holiday.carryover.default_max_days) bounds what a transfer or payout can save: fifth_week_days = min(max(open - planned_before, 0), fact) and
+    at_risk_days = max(open - planned_before - fact, 0). system_carried is carried_in_days of the next year's row and system_dropped = max(year_end_balance - system_carried, 0).
+    Flags: dropped (more than 0.1 day dropped), house_rule (carried more than the fifth-week fact), review_list (carried more than the review threshold), approved_after (approved days after
+    the deadline while days are at risk). All days are rounded to 2 decimals half up.
+
+    Args:
+        ent: Entitlement frame (hr.holiday_entitlement) with emp_key, holiday_year, entitlement_days, carried_in_days, carry_over_agreement.
+        acc: Accrual frame (hr.holiday_accrual) with emp_key, holiday_year, period (YYYY-MM), accrued_days, taken_days.
+        leave: Leave frame (hr.leave_record) with emp_key, leave_type, status, start, end, days.
+        emp_key: Key of the person (EMP-).
+        holiday_year: Danish holiday year label whose taking period is looked at, for example "2025/26".
+        as_of: The date of the data.
+        taking_months: Months of the taking period after the holiday year (ferieloven § 6 stk. 1), or None when not known: the deadline is then None and every approved day counts as after it.
+        review_threshold: Days. Carried-in days above this set the review_list flag. Default: the policy fact policy.holiday.high_carry_over_days.
+
+    Returns:
+        LapsePosition, a frozen model whose fields carry a description and a unit (LapsePosition.columns()): emp_key, holiday_year, next_holiday_year, as_of; the year end parts
+        year_end_carried_in_days, year_end_accrued_days, year_end_taken_days and year_end_balance; taken_since, open_old_days, planned_before_deadline, planned_after_deadline,
+        fifth_week_days, at_risk_days, system_carried, system_dropped (days); carry_over_agreement (flag); deadline (ISO text or None), days_left (or None); flags (keys); planned (the
+        records, PlannedHolidayRow); fifth_week_cap_days and review_threshold_days (the values used); legal_status. result.to_dict() gives the fields as a dict.
+
+    Raises:
+        FrameError: a frame lacks a required column, the label is not a Danish label, or holiday_balance refuses the frames.
+
+    Example:
+        >>> import datetime as dt
+        >>> import pandas as pd
+        >>> from halvaro.core import fact
+        >>> from halvaro.hr import lapse_position
+        >>> fifth = fact("legal.DK.holiday.carryover.default_max_days").value
+        >>> ent = pd.DataFrame({"emp_key": ["EMP-1", "EMP-1"], "holiday_year": ["2025/26", "2026/27"], "entitlement_days": [25.0, 25.0],
+        ...                     "carried_in_days": [0.0, 10.0], "carry_over_agreement": [False, True]})
+        >>> acc = pd.DataFrame({"emp_key": ["EMP-1"], "holiday_year": ["2025/26"], "period": ["2026-08"], "accrued_days": [16.76], "taken_days": [0.0]})
+        >>> leave = pd.DataFrame(columns=["emp_key", "leave_type", "status", "start", "end", "days"])
+        >>> p = lapse_position(ent, acc, leave, "EMP-1", "2025/26", dt.date(2026, 11, 30), 4)
+        >>> p.open_old_days, p.system_dropped
+        (16.76, 6.76)
+        >>> p.at_risk_days == round(16.76 - fifth, 2)
+        True
+    """
+    _dk_label(holiday_year)
+    _need(ent, ["emp_key", "holiday_year", "carried_in_days", "carry_over_agreement"], "hr.holiday_entitlement")
+    _need(acc, ["emp_key", "holiday_year", "period", "taken_days"], "hr.holiday_accrual")
+    used: dict[str, str] = {}
+    review = float(policy_number(review_threshold, used))
+    fifth = float(fact(_CAP.format(c="DK")).value)
+    last = holiday_year_bounds(holiday_year)[1]
+    nxt = _next_label(holiday_year)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)        # the year end lies inside the ledger; a frozen-balance warning does not apply to it
+        hb = holiday_balance(ent, acc, emp_key, holiday_year, last)
+    yeb = _r2(hb.balance_days)
+    period_to = f"{as_of.year}-{as_of.month:02d}"
+    mine = acc[(acc["emp_key"] == emp_key) & (acc["holiday_year"] == nxt) & (acc["period"] <= period_to)]
+    taken_since = _r2(float(mine["taken_days"].sum()))
+    open_old = _r2(max(yeb - taken_since, 0.0))
+    deadline = taking_deadline(holiday_year, taking_months) if taking_months is not None else None
+    split = planned_holiday_split(leave, emp_key, deadline, as_of)
+    before, after = split.before_deadline_days, split.after_deadline_days
+    row = ent[(ent["emp_key"] == emp_key) & (ent["holiday_year"] == nxt)]
+    carried = _r2(float(row["carried_in_days"].iloc[0])) if len(row) else 0.0
+    values: dict[str, Any] = {
+        "emp_key": emp_key, "holiday_year": holiday_year, "next_holiday_year": nxt, "as_of": as_of.isoformat(),
+        "year_end_carried_in_days": _r2(hb.carried_in_days), "year_end_accrued_days": _r2(hb.accrued_days_ytd), "year_end_taken_days": _r2(hb.taken_days_ytd),
+        "year_end_balance": yeb, "taken_since": taken_since, "open_old_days": open_old, "planned_before_deadline": before, "planned_after_deadline": after,
+        "fifth_week_days": _r2(min(max(open_old - before, 0.0), fifth)), "at_risk_days": _r2(max(open_old - before - fifth, 0.0)),
+        "system_carried": carried, "system_dropped": _r2(max(yeb - carried, 0.0)),
+        "carry_over_agreement": bool(row["carry_over_agreement"].iloc[0]) if len(row) else False,
+        "deadline": deadline.isoformat() if deadline else None, "days_left": (deadline - as_of).days if deadline else None,
+        "planned": split.records, "fifth_week_cap_days": fifth, "review_threshold_days": review,
+        "legal_status": combine_status([hb.legal_status, _legal_status(_CAP.format(c="DK"), *_START_FACTS, *_LABELS)]),
+    }
+    values["flags"] = _lapse_flags(values, fifth, review)
+    return LapsePosition(**values)
+
+
+@function(since="1.1.0", sources=_ENT + _ACC + _LEAVE + ("hr.holiday_entitlement.entitlement_days", "hr.holiday_entitlement.opening_balance"), facts=_LAPSE_FACTS + (_REVIEW,),
+          oracle="py:../libs/halvaro-hr/repo_tests/test_holiday_lapse_release.py::test_section_10_values")
+def lapse_positions(ent: pd.DataFrame, acc: pd.DataFrame, leave: pd.DataFrame, emp_keys: Sequence[str], holiday_year: str, as_of: dt.date, taking_months: int | None,
+                    review_threshold: float | PolicyDefault = PolicyDefault(_REVIEW)) -> LapsePositions:
+    """Use this when you need lapse_position for a group of people, for example every active employee of one legal entity.
+
+    Rule: lapse_position for every key of emp_keys that has an entitlement row of the holiday year that is not an opening row; other keys are left out. The order is the order of emp_keys.
+
+    Args:
+        ent: Entitlement frame (hr.holiday_entitlement) with emp_key, holiday_year, entitlement_days, carried_in_days, carry_over_agreement, opening_balance.
+        acc: Accrual frame (hr.holiday_accrual) with emp_key, holiday_year, period (YYYY-MM), accrued_days, taken_days.
+        leave: Leave frame (hr.leave_record) with emp_key, leave_type, status, start, end, days.
+        emp_keys: Keys of the people to look at (EMP-).
+        holiday_year: Danish holiday year label, for example "2025/26".
+        as_of: The date of the data.
+        taking_months: Months of the taking period after the holiday year, or None when not known.
+        review_threshold: Days. Default: the policy fact policy.holiday.high_carry_over_days.
+
+    Returns:
+        LapsePositions: an immutable sequence of LapsePosition with the fields of lapse_position (emp_key, holiday_year, next_holiday_year, as_of, year_end_carried_in_days,
+        year_end_accrued_days, year_end_taken_days, year_end_balance, taken_since, open_old_days, planned_before_deadline, planned_after_deadline, fifth_week_days, at_risk_days,
+        system_carried, system_dropped, carry_over_agreement, deadline, days_left, flags, planned, fifth_week_cap_days, review_threshold_days, legal_status). result.to_frame() gives a
+        DataFrame and result.policy_status the status of the review threshold fact when its default was used.
+
+    Raises:
+        FrameError: a frame lacks a required column or the label is not a Danish label.
+
+    Example:
+        >>> import datetime as dt
+        >>> import pandas as pd
+        >>> from halvaro.hr import lapse_positions
+        >>> ent = pd.DataFrame({"emp_key": ["EMP-1", "EMP-2"], "holiday_year": ["2025/26", "2025/26"], "entitlement_days": [25.0, 25.0],
+        ...                     "carried_in_days": [0.0, 0.0], "carry_over_agreement": [False, False], "opening_balance": [False, True]})
+        >>> acc = pd.DataFrame({"emp_key": ["EMP-1"], "holiday_year": ["2025/26"], "period": ["2026-08"], "accrued_days": [3.0], "taken_days": [0.0]})
+        >>> leave = pd.DataFrame(columns=["emp_key", "leave_type", "status", "start", "end", "days"])
+        >>> [p.emp_key for p in lapse_positions(ent, acc, leave, ["EMP-1", "EMP-2", "EMP-3"], "2025/26", dt.date(2026, 11, 30), 4)]
+        ['EMP-1']
+    """
+    _dk_label(holiday_year)
+    _need(ent, ["emp_key", "holiday_year", "opening_balance"], "hr.holiday_entitlement")
+    keep = set(ent[(ent["holiday_year"] == holiday_year) & (~ent["opening_balance"].astype(bool))]["emp_key"])
+    used: dict[str, str] = {}
+    review = float(policy_number(review_threshold, used))
+    out = [lapse_position(ent, acc, leave, k, holiday_year, as_of, taking_months, review) for k in emp_keys if k in keep]
+    return LapsePositions(out, policy_status=used)
+
+
+def _flag_counts(ps: Sequence[LapsePosition]) -> tuple[LapseFlagCount, ...]:
+    counts = {k: sum(1 for p in ps if k in p.flags) for k in LAPSE_FLAGS}
+    return tuple(LapseFlagCount(flag=k, people=n) for k, n in counts.items() if n)
+
+
+@function(since="1.1.0", oracle="py:../libs/halvaro-hr/repo_tests/test_holiday_lapse_release.py::test_section_10_values")
+def lapse_summary(positions: Sequence[LapsePosition], departments: Mapping[str, str], department: str | None = None, bins: Sequence[float] = (5, 10)) -> LapseSummary:
+    """Use this when you need counts and days over a list of lapse positions, in total and per department.
+
+    Rule: people_open, open_days, median_open and max_open are over the people with open days (at least 0.005 day); people over a bin have open days strictly above it; people at risk have
+    at least 0.005 day at risk; people dropped have more than 0.1 day dropped. Sums are exact over the two-decimal values; median, max and the department average are to 1 decimal half up.
+    The bins are report bins, not legal values.
+
+    Args:
+        positions: Results of lapse_position or lapse_positions.
+        departments: Department name by emp_key; a person not in it counts as 'unknown'.
+        department: Only the people of this department; None, '' or 'all' for everyone.
+        bins: Report bins in days (default 5 and 10).
+
+    Returns:
+        LapseSummary, a frozen model whose fields carry a description and a unit (LapseSummary.columns()): department (the filter or None), people, people_open, open_days,
+        median_open, max_open, people_over ((bin, people) pairs), people_at_risk, at_risk_days, people_dropped, dropped_days, people_with_agreement, flags (LapseFlagCount: flag,
+        people) and by_department (DepartmentLapse: department, people, people_open, open_days, average_open, people_at_risk, at_risk_days, flags).
+
+    Raises:
+        FrameError: an item of positions is not a LapsePosition.
+
+    Example:
+        >>> import datetime as dt
+        >>> import pandas as pd
+        >>> from halvaro.hr import lapse_positions, lapse_summary
+        >>> ent = pd.DataFrame({"emp_key": ["EMP-1", "EMP-2"], "holiday_year": ["2025/26", "2025/26"], "entitlement_days": [25.0, 25.0],
+        ...                     "carried_in_days": [0.0, 0.0], "carry_over_agreement": [False, False], "opening_balance": [False, False]})
+        >>> acc = pd.DataFrame({"emp_key": ["EMP-1", "EMP-2"], "holiday_year": ["2025/26", "2025/26"], "period": ["2026-08", "2026-08"],
+        ...                     "accrued_days": [3.0, 0.0], "taken_days": [0.0, 0.0]})
+        >>> leave = pd.DataFrame(columns=["emp_key", "leave_type", "status", "start", "end", "days"])
+        >>> ps = lapse_positions(ent, acc, leave, ["EMP-1", "EMP-2"], "2025/26", dt.date(2026, 11, 30), 4)
+        >>> s = lapse_summary(ps, {"EMP-1": "Service", "EMP-2": "Service"})
+        >>> s.people, s.people_open, s.open_days
+        (2, 1, 3.0)
+    """
+    wrong = [type(p).__name__ for p in positions if not isinstance(p, LapsePosition)]
+    if wrong:
+        raise FrameError(f"lapse_summary needs LapsePosition items, got {wrong[0]}")
+    ps = [p for p in positions if department in (None, "", "all") or departments.get(p.emp_key) == department]
+    open_ps = [p for p in ps if p.open_old_days > _EPS]
+    risk = [p for p in ps if p.at_risk_days > _EPS]
+    by: dict[str, list[LapsePosition]] = {}
+    for p in ps:
+        by.setdefault(departments.get(p.emp_key, "unknown"), []).append(p)
+    rows = []
+    for name, group in by.items():
+        o = [p for p in group if p.open_old_days > _EPS]
+        rows.append(DepartmentLapse(department=name, people=len(group), people_open=len(o), open_days=_r2(_dsum(p.open_old_days for p in o)),
+                                    average_open=_r1(_dsum(p.open_old_days for p in o) / len(o)) if o else 0.0,
+                                    people_at_risk=sum(1 for p in group if p.at_risk_days > _EPS), at_risk_days=_r2(_dsum(p.at_risk_days for p in group)),
+                                    flags=_flag_counts(group)))
+    rows.sort(key=lambda r: (-r.at_risk_days, -r.open_days, r.department))
+    dropped = [p for p in ps if p.system_dropped > 0.1]
+    return LapseSummary(
+        department=None if department in (None, "", "all") else department, people=len(ps), people_open=len(open_ps),
+        open_days=_r2(_dsum(p.open_old_days for p in open_ps)), median_open=_r1(median([p.open_old_days for p in open_ps])) if open_ps else 0.0,
+        max_open=_r1(max((p.open_old_days for p in open_ps), default=0.0)),
+        people_over=tuple((float(b), sum(1 for p in ps if p.open_old_days > b)) for b in bins),
+        people_at_risk=len(risk), at_risk_days=_r2(_dsum(p.at_risk_days for p in risk)),
+        people_dropped=len(dropped), dropped_days=_r2(_dsum(p.system_dropped for p in dropped)),
+        people_with_agreement=sum(1 for p in ps if p.carry_over_agreement), flags=_flag_counts(ps), by_department=tuple(rows))
+
+
+@function(since="1.1.0", facts=(_CAP.format(c="DK"),), oracle="py:../libs/halvaro-hr/tests/test_holiday_lapse.py::test_handler_options_by_hand")
+def handler_options(position: LapsePosition) -> tuple[HandlerOption, ...]:
+    """Use this when you need the days each option of a holiday handler settles for one person's lapse position.
+
+    Rule: plan holiday before the deadline settles up to open_old_days (ferieloven § 6); a written transfer agreement settles fifth_week_days (§ 21); a payout settles fifth_week_days
+    (§§ 23 and 24); doing nothing leaves at_risk_days to go to the holiday fund after the deadline (§ 34). No recommendation: the handler decides.
+
+    Args:
+        position: A result of lapse_position.
+
+    Returns:
+        A tuple of four HandlerOption in the order plan, transfer, payout, nothing; each with key, settles_days (days), deadline (ISO text or None) and rules (the ids of the
+        provisions in kb-dk-law-hr).
+
+    Raises:
+        FrameError: position is not a LapsePosition.
+
+    Example:
+        >>> import datetime as dt
+        >>> import pandas as pd
+        >>> from halvaro.hr import handler_options, lapse_position
+        >>> ent = pd.DataFrame({"emp_key": ["EMP-1"], "holiday_year": ["2025/26"], "entitlement_days": [25.0], "carried_in_days": [0.0], "carry_over_agreement": [False]})
+        >>> acc = pd.DataFrame({"emp_key": ["EMP-1"], "holiday_year": ["2025/26"], "period": ["2026-08"], "accrued_days": [3.0], "taken_days": [0.0]})
+        >>> leave = pd.DataFrame(columns=["emp_key", "leave_type", "status", "start", "end", "days"])
+        >>> [(o.key, o.settles_days) for o in handler_options(lapse_position(ent, acc, leave, "EMP-1", "2025/26", dt.date(2026, 11, 30), 4))][0]
+        ('plan', 3.0)
+    """
+    if not isinstance(position, LapsePosition):
+        raise FrameError(f"handler_options needs a LapsePosition, got {type(position).__name__}")
+    p = position
+    return (HandlerOption(key="plan", settles_days=p.open_old_days, deadline=p.deadline, rules=_OPTION_RULES["plan"]),
+            HandlerOption(key="transfer", settles_days=p.fifth_week_days, deadline=p.deadline, rules=_OPTION_RULES["transfer"]),
+            HandlerOption(key="payout", settles_days=p.fifth_week_days, deadline=p.deadline, rules=_OPTION_RULES["payout"]),
+            HandlerOption(key="nothing", settles_days=p.at_risk_days, deadline=p.deadline, rules=_OPTION_RULES["nothing"]))

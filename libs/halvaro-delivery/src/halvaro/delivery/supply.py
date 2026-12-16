@@ -15,6 +15,7 @@ from halvaro.core import FrameError
 from ._guard import staged
 from ._types import DateLike
 from .params import param
+from ._tail import value_text
 
 _KB = ("DA.REF.215", "DA.REF.218")
 _EPS = 1e-9
@@ -444,7 +445,7 @@ def spot_orders(po_line: pd.DataFrame, purchase_order: pd.DataFrame, price_list:
     out["expedite"] = out["expedite"].astype(bool)
     if item_type is not None:
         if not isinstance(item_type, pd.Series) or item_type.index.duplicated().any():
-            raise FrameError("item_type is a Series itm_key to item_type with a unique index")
+            raise FrameError(f"item_type is a Series itm_key to item_type with a unique index (got {type(item_type).__name__})")
         out["freight"] = (out["expedite"] & (out["itm_key"].map(item_type) == "service")).astype("boolean")
     else:
         out["freight"] = pd.Series(pd.NA, index=out.index, dtype="boolean")
@@ -857,7 +858,7 @@ def elements_per_spare_unit(stock: pd.DataFrame, grid_element: pd.DataFrame, *, 
     if d is None:
         d = found
     if not isinstance(site, str) or not isinstance(status, str):
-        raise FrameError("site and status are single keys given as text")
+        raise FrameError(f"site and status are single keys given as text (got {value_text(site)} and {value_text(status)})")
     _numeric(stock, "on_hand", "stock_on output")
     spare = float(stock[(stock["site_key"] == site) & stock["itm_key"].isin(its)]["on_hand"].clip(lower=0.0).sum())
     el = grid_element[grid_element["element_type"].isin(types) & (grid_element["status"] == status)]
@@ -871,7 +872,7 @@ def elements_per_spare_unit(stock: pd.DataFrame, grid_element: pd.DataFrame, *, 
         return pd.DataFrame([row(None, len(el))])
     zk = _keys(zone_keys, "zone_keys")
     if any(not isinstance(z, str) for z in zk):
-        raise FrameError("zone_keys are text keys without nulls")
+        raise FrameError(f"zone_keys are text keys without nulls (got {value_text([z for z in zk if not isinstance(z, str)][:3])})")
     return pd.DataFrame([row(z, int((el["zone_key"] == z).sum())) for z in sorted(zk)], columns=["zone_key", "installed_elements", "spare_units", "elements_per_spare_unit"])
 
 
@@ -985,9 +986,9 @@ def minimum_stock(stock_movement: pd.DataFrame, lead_time: pd.DataFrame, item: p
     if item["itm_key"].duplicated().any():
         raise FrameError("inventory.item has more than one row for an item")
     if isinstance(usage_types, (str, bytes)):
-        raise FrameError("usage_types must be a tuple of movement types")
+        raise FrameError(f"usage_types must be a tuple of movement types (got {value_text(usage_types)})")
     if isinstance(window_weeks, bool) or not isinstance(window_weeks, (int, float)) or not window_weeks > 0:
-        raise FrameError("window_weeks must be a positive number")
+        raise FrameError(f"window_weeks must be a positive number (got {value_text(window_weeks)})")
     d = _iso_day(as_of)
     cmin, cord, ev = float(param("procurement.yaml#stock.cover_weeks_min").value), float(param("procurement.yaml#stock.cover_weeks_order").value), float(param("procurement.yaml#stock.event_cover").value)
     if stock_movement["qty"].isna().any():
@@ -1097,7 +1098,7 @@ def supply_strain_answer(items: Sequence[str], zones: Sequence[str], *, stock: p
         (['ITM-900001'], ['SUP-900001'], ['Customer A'])"""
     it, zn = _keys(items, "items"), _keys(zones, "zones")
     if not all(isinstance(k, str) for k in it | zn):
-        raise FrameError("items and zones are lists of text keys")
+        raise FrameError(f"items and zones are lists of text keys (got {value_text([k for k in it | zn if not isinstance(k, str)][:3])})")
     for nm, fr, col in (("stock", stock, "itm_key"), ("open_lines", open_lines, "itm_key"), ("lead_on", lead_on, "itm_key"), ("alerts", alerts, "itm_key"), ("spot", spot, "itm_key")):
         _need(fr, [col], nm)
     _need(blocked.items, ["itm_key"], "blocked.items")

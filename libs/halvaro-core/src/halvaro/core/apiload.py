@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -28,6 +29,7 @@ MAX_PAGES = 1000              # a list of more than 200 000 rows is not read in 
 ATTEMPTS = 3                  # one call and at most two more after a 429, 502, 503 or 504; never a retry after any other answer
 FIRST_WAIT, LONGEST_WAIT = 0.5, 30.0     # seconds: 0.5, 1.0, 2.0 ... and never above 30; a Retry-After header is honoured up to the same limit
 _RETRY = frozenset({429, 502, 503, 504})
+_TIMESTAMP = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
 
 
 def _problem(response: Any) -> tuple[str, str, str]:
@@ -188,6 +190,8 @@ def _setup(table: str | None, columns: Sequence[str] | None, limit: int, max_pag
         asked = restricted & set(expected)
         if asked:
             raise RestrictedColumnRefusal(min(asked), "api", "day1")
+    else:      # no table named: a column of the answer that is restricted in any table is refused (an API never returns one)
+        restricted = {c.rsplit(".", 1)[1] for c in snapshot.load()["restricted_columns"]}
     return expected, restricted
 
 
@@ -262,17 +266,65 @@ def _kinds(spec: Mapping[str, Any], op: Mapping[str, Any], record: bool) -> dict
         out[name] = {"integer": "int", "number": "float32" if fmt == "float" else "float", "boolean": "bool"}.get(kind, "str")
         if kind == "string" and fmt in ("date", "date-time"):
             out[name] = "date" if fmt == "date" else "datetime"
+        elif kind == "string" and str(prop.get("pattern", "")).startswith(_TIMESTAMP):      # the documents describe a timestamp of the release (no offset, UTC) by its pattern, not by format: date-time
+            out[name] = "datetime"
     return out
+
+
+_GOOD = object()
+_WORD = {"int": "a whole number", "float": "a number", "float32": "a number", "bool": "true or false", "datetime": "a timestamp like 2026-01-31T10:20:30"}
+
+
+def _first_bad(s: pd.Series, kind: str) -> Any:
+    """The first value of a column that is not of the kind the document names (a whole number, a number, a flag, a timestamp), or _GOOD. A value that would be cut or guessed (1.5 for an integer, "yes" for a flag) is bad too."""
+    if kind not in ("int", "float", "float32", "bool", "datetime"):
+        return _GOOD
+    if kind in ("int", "float", "float32") and s.dtype.kind in "iu":
+        return _GOOD
+    if kind in ("float", "float32") and s.dtype.kind == "f":
+        return _GOOD
+    if kind == "int" and s.dtype.kind == "f" and ((s.dropna() % 1 == 0) & (s.dropna().abs() < 2**63)).all():
+        return _GOOD
+    if kind == "bool" and s.dtype.kind == "b":
+        return _GOOD
+    if kind == "datetime":
+        try:
+            pd.to_datetime(s, utc=True, format="ISO8601")
+            return _GOOD        # the whole column is read at once; only a column that fails is looked at value by value
+        except (ValueError, TypeError, OverflowError):
+            pass
+
+    def ok(v: Any) -> bool:
+        if v is None or (isinstance(v, float) and math.isnan(v)):
+            return True
+        if kind == "int":
+            return (isinstance(v, int) and not isinstance(v, bool) and -(2**63) <= v < 2**63) or (isinstance(v, float) and v.is_integer() and abs(v) < 2**63)
+        if kind in ("float", "float32"):
+            return isinstance(v, (int, float)) and not isinstance(v, bool)
+        if kind == "bool":
+            return isinstance(v, bool)
+        if not isinstance(v, str):
+            return False
+        try:
+            pd.Timestamp(v)
+        except (ValueError, OverflowError):
+            return False
+        return True
+    for v in s:
+        if not ok(v):
+            return v
+    return _GOOD
 
 
 def _typed(frame: pd.DataFrame, kinds: Mapping[str, str]) -> pd.DataFrame:
     """The columns of rows that came from JSON turned into the types of the release: Int64 where an integer column has a null, float32 for the 32 bit columns, boolean where a flag has a null, timestamps without a zone."""
-    if frame.empty:
-        return frame        # no row says the type: object, as for any empty answer
     for col, kind in kinds.items():
         if col not in frame.columns:
             continue
         s = frame[col]
+        bad = _first_bad(s, kind)
+        if bad is not _GOOD:
+            raise FrameError(f"Column {col} holds {bad!r}, which is not {_WORD.get(kind, kind)} as the API document says. The API does not follow its document: check the column, or leave spec out.")
         if kind == "int":
             frame[col] = s.astype("Int64") if s.isna().any() else s.astype("int64")
         elif kind == "float":
@@ -282,7 +334,7 @@ def _typed(frame: pd.DataFrame, kinds: Mapping[str, str]) -> pd.DataFrame:
         elif kind == "bool":
             frame[col] = s.astype("boolean") if s.isna().any() else s.astype(bool)
         elif kind == "datetime":
-            frame[col] = pd.to_datetime(s, utc=True).dt.tz_localize(None).astype("datetime64[ns]")
+            frame[col] = pd.to_datetime(s, utc=True, format="ISO8601").dt.tz_localize(None).astype("datetime64[ns]")
     return frame
 
 
@@ -319,15 +371,15 @@ def load_api_table(client: Any, path: str, params: Mapping[str, Any] | None = No
                    paged: bool = True, spec: Mapping[str, Any] | None = None, sweep: Mapping[str, Iterable[Any]] | None = None) -> pd.DataFrame:
     """Use this when you need a frame with every row of a list operation of a Halvaro API, in the order of the API and with the column names of the source.
 
-    Rule: pages of `limit` rows are read by next_cursor until it is null. The order is the one of the API (the key of the list, so the same on every call). A call is tried again only after 429, 502, 503, 504 or no answer at all (a refused connection, a timeout), after a wait of 0.5 s that doubles to at most 30 s (a Retry-After header is honoured up to 30 s); any other answer is final. An answer that does not follow the page contract (no items, a cursor that does not move, a short page that still has a cursor, more than max_pages pages) is an ApiTruncated error, not a smaller frame. A list with no rows gives an empty frame that has the columns, all of type object (never float64, which a merge with a text key refuses). The frame holds no time of the load. With keys, the list of each key is read in the order of the keys and the rows are put one after the other (the lists of a person: /employees/{key}/terms).
+    Rule: pages of `limit` rows are read by next_cursor until it is null. The order is the one of the API (the key of the list, so the same on every call). A call is tried again only after 429, 502, 503, 504 or no answer at all (a refused connection, a timeout), after a wait of 0.5 s that doubles to at most 30 s (a Retry-After header is honoured up to 30 s); any other answer is final. An answer that does not follow the page contract (no items, a cursor that does not move, a short page that still has a cursor, more than max_pages pages) is an ApiTruncated error, not a smaller frame. A list with no rows gives an empty frame that has the columns, all of type object (never float64, which a merge with a text key refuses); with `spec` the numbers, flags and timestamps of the document have their types. The frame holds no time of the load. With keys, the list of each key is read in the order of the keys and the rows are put one after the other (the lists of a person: /employees/{key}/terms).
 
     Args:
         client: An object with get(path, params=...) that returns a response with status_code, json() and headers (httpx.Client and starlette's TestClient both do). The base address and the token are the client's.
         path: The list path, for example /employees, or a path with {key} when keys are given.
         params: Filters of the list (for example from and to); limit and cursor are set by the loader.
-        columns: The columns of the frame, in order; a column the API did not return is a FrameError, a column the API returned and is not named is left out. Default: the columns of `table` in the snapshot without the restricted ones, in the order of the API (the order of the source; an empty answer has the order of the document when `spec` is given, else the sorted order of the snapshot), or the keys of the first row.
+        columns: The columns of the frame, in order; a column the API did not return is a FrameError, a column the API returned and is not named is left out. Default: the columns of `table` in the snapshot without the restricted ones, in the order of the API (the order of the source; an empty answer has the order of the document when `spec` is given, else the sorted order of the snapshot), or the keys of the first row (an empty answer without table has the columns of the document when `spec` is given, else none).
         dates: The columns to turn from text into datetime.date (an empty value becomes None).
-        table: The source table (hr.employee) whose snapshot columns give the default columns and whose restricted columns must not be in the answer.
+        table: The source table (hr.employee) whose snapshot columns give the default columns and whose restricted columns must not be in the answer. Without a table, a column that is restricted in any table is refused when it is in the answer.
         keys: Keys to put into {key} of the path, one list per key.
         limit: Rows per page, 1 to 200.
         max_pages: The most pages to read for one path before the loader gives up.
@@ -347,7 +399,7 @@ def load_api_table(client: Any, path: str, params: Mapping[str, Any] | None = No
         ApiUnavailable: 429, 502, 503 or 504 on every attempt.
         ApiTruncated: the answer is not a page (or, with paged False, has no list in items), the paging does not end, a page has more than 1000 rows, or a page comes twice.
         RestrictedColumnRefusal: the answer holds a restricted column of `table`, or one was asked for.
-        FrameError: an item lacks one of the columns, or a date column does not hold dates.
+        FrameError: an item lacks one of the columns, a date column does not hold dates, or, with spec, a value is not of the kind the document names (1.5 for a whole number, "yes" for a flag).
 
     Example:
         >>> from halvaro.core import load_api_table
@@ -372,8 +424,6 @@ def load_api_table(client: Any, path: str, params: Mapping[str, Any] | None = No
     if spec is not None:
         op = _operation(spec, path)
         kinds, allowed = _kinds(spec, op, record=False), _query_names(spec, op, path)
-        if not paged:
-            allowed = allowed | {"limit", "cursor"}
     calls = _calls(params, sweep, allowed, path)
     if columns is None and expected is not None and kinds:      # the default columns are in the sorted order of the snapshot; the document has the order of the source, which a frame with rows takes from the rows
         expected = [c for c in kinds if c in set(expected)] + [c for c in expected if c not in kinds]
@@ -381,6 +431,8 @@ def load_api_table(client: Any, path: str, params: Mapping[str, Any] | None = No
         rows = [r for q in calls for p in _paths(path, keys) for r in _rows_of(client, p, q, restricted, int(limit), int(max_pages), int(attempts), sleep)]
     else:
         rows = [r for q in calls for p in _paths(path, keys) for r in _report_rows(client, p, q, restricted, int(attempts), sleep)]
+    if not rows and expected is None and kinds:      # no row names the columns: the document does
+        expected = list(kinds)
     frame = _frame(rows, expected, [*dates, *(c for c, k in kinds.items() if k == "date" and c not in set(dates))], path, columns is None)
     return _typed(frame, kinds)
 
@@ -465,9 +517,10 @@ def api_data_date(client: Any, *, attempts: int = ATTEMPTS, sleep: Callable[[flo
         datetime.date: the data date.
 
     Raises:
+        ApiBadRequest: attempts is less than 1.
         ApiUnavailable: no header, or 429, 502, 503, 504 on every attempt.
         ApiTruncated: the header is not a date.
-        ApiRefused: 401 or 403.
+        ApiRefused: 401 or 403, or a redirect to a sign-in page.
 
     Example:
         >>> from halvaro.core import api_data_date

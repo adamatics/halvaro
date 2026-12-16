@@ -1,0 +1,8 @@
+# Golden error case of halvaro-hr.taking_deadline: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: taking_deadline
+why: a German label has no Danish taking period
+args:
+- "2026"
+- 4
+raises: FrameError
+message: holiday year '2026' is not a DK label; the lapse functions cover the Danish taking period only

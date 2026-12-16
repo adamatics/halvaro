@@ -17,6 +17,7 @@ from ._util import Provenance, _day, _need
 from ._types import DateLike
 from .activity import electricity_contract_share
 from .audit_targets import audit_schedule, target_progress
+from ._tail import value_text
 
 _FACT_OF = {"band_a_min": "policy.esg.scoring_band_a_min", "band_b_min": "policy.esg.scoring_band_b_min", "band_c_min": "policy.esg.scoring_band_c_min",
             "missing_data_min_weight": "policy.esg.scoring_missing_data_min_weight", "basis": "policy.esg.scoring_basis", "external_use": "policy.esg.scoring_external_use"}
@@ -284,7 +285,7 @@ def scorecard(s: pd.DataFrame, policy: Mapping[str, Any] | None = None, *, as_of
             raise FrameError(f"weights must name exactly the indicators {sorted(names)}")
         w = {n: float(weights[n]) for n in names}
         if any(x < 0 for x in w.values()) or not np.isclose(sum(w.values()), 1.0, atol=1e-9):
-            raise FrameError("weights must be non negative and sum to 1")
+            raise FrameError(f"weights must be non negative and sum to 1 (got {value_text(w)})")
     ind = s[["indicator", "score"]].copy()
     ind["band"] = [_band(x, vals) for x in ind["score"]]
     ind["weight"] = [w[n] for n in ind["indicator"]]

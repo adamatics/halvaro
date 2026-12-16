@@ -9,3 +9,26 @@ changes:
     before: The method text of the result and the first caveat were fixed strings; the proposed fact policy.delivery.contingency_method was never read.
     after: The method of the result is the value of the fact and the first caveat names its status (its status as the fact has it). The numbers of the advice do not change.
     class: policy change
+  - id: BC-DEL-0002
+    date: 2026-11-20
+    functions:
+      - halvaro.delivery.commercial.customer_projects
+      - halvaro.delivery.commercial.tender_profile
+      - halvaro.delivery.commercial.win_rate
+      - halvaro.delivery.comparables.comparable_coverage
+      - halvaro.delivery.comparables.comparable_set
+      - halvaro.delivery.comparables.variants_table
+      - halvaro.delivery.estimating.contingency_advice
+      - halvaro.delivery.pricing.price_gaps
+      - halvaro.delivery.supply.elements_per_spare_unit
+      - halvaro.delivery.supply.supply_strain_answer
+      - halvaro.delivery.supply.minimum_stock
+      - halvaro.delivery.supply.spot_orders
+      - halvaro.delivery.views.attendance_view
+      - halvaro.delivery.views.timeline_view
+      - halvaro.delivery.views.waterfall_view
+    facts: []
+    kb: []
+    before: 22 input checks named the argument and what is allowed but not the value received (standard 3.7.5).
+    after: The same checks raise the same FrameError with the same text and a tail that names the value received, for example "by is month or year (got 'week')". Only the message text changes; which inputs are refused does not change (#531). The value is kept short; a frame, Series, array or mapping gives its type name, a long text or number is cut or gives its type, so the error stays a FrameError for any input.
+    class: correction

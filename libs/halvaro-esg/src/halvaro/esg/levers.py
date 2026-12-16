@@ -17,6 +17,7 @@ from ._guard import staged, unwrapped
 from ._util import Provenance, _need
 from .factors import product_basis_share
 from .lines import current_basis
+from ._tail import value_text
 
 _L = tuple(f"energy-esg.emission_line.{c}" for c in ("prj_key", "le_key", "period", "scope", "category", "line_no", "quantity", "efac_key", "kgco2e", "is_superseded", "restated_from_period", "supersedes_line_no", "unit"))
 _F = tuple(f"energy-esg.emission_factor.{c}" for c in ("efac_key", "category", "region", "factor_set", "kgco2e_per_unit", "unit"))
@@ -251,7 +252,7 @@ def lever_report(pm: pd.DataFrame, levers: pd.DataFrame, limit: float, *, top: i
     if isinstance(limit, bool) or not isinstance(limit, (int, float, np.number)) or not np.isfinite(float(limit)) or limit <= 0:
         raise FrameError(f"limit must be a positive number of kg per metre, not {limit!r}")
     if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top < 1:
-        raise FrameError("top must be a whole number, one or more")
+        raise FrameError(f"top must be a whole number, one or more (got {value_text(top)})")
     length = float(pm["route_length_m"].iloc[0])
     if not length > 0:
         raise FrameError("the project has no route length; a saving per metre cannot be stated")

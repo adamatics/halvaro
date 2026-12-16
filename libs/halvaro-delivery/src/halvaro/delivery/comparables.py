@@ -78,7 +78,7 @@ def _rule(profile: str | Mapping[str, Any], overrides: Mapping[str, Any] | None)
             raise FrameError(f"unknown comparable profile {profile!r}; known: {', '.join(PROFILES)}")
         base = dict(PROFILES[profile])
     if overrides is not None and not isinstance(overrides, Mapping):
-        raise FrameError("overrides must be a mapping of filter fields")
+        raise FrameError(f"overrides must be a mapping of filter fields (got {type(overrides).__name__})")
     base.update(overrides or {})
     require = bool(base.pop("require_route_length", False))
     base.pop("profile", None), base.pop("rule_status", None)      # the label columns of a profile_rules() row
@@ -287,7 +287,7 @@ def variants_table(project: pd.DataFrame, rules: Mapping[str, Mapping[str, Any]]
     project = _project_in(project)
     exclude = _exclude(exclude)
     if rules is not None and not isinstance(rules, Mapping):
-        raise FrameError("rules is a mapping of rule name to filter fields")
+        raise FrameError(f"rules is a mapping of rule name to filter fields (got {type(rules).__name__})")
     for k, v in (rules or {}).items():
         if not isinstance(v, Mapping):
             raise FrameError(f"rule {k!r} must be a mapping of filter fields, not {type(v).__name__}")
@@ -363,7 +363,7 @@ def comparable_coverage(comparable: pd.DataFrame, project: pd.DataFrame, estimat
     if isinstance(comparable, ComparableSet):
         comparable = comparable.frame
     if not isinstance(comparable, pd.DataFrame) or "prj_key" not in comparable.columns:
-        raise FrameError("comparable must be a DataFrame with prj_key (the frame of comparable_set)")
+        raise FrameError(f"comparable must be a DataFrame with prj_key (the frame of comparable_set) (got {type(comparable).__name__})")
     if comparable["prj_key"].duplicated().any():
         raise FrameError("the comparable frame has a project more than once")
     if isinstance(time_entry_projects, pd.DataFrame):
@@ -372,7 +372,7 @@ def comparable_coverage(comparable: pd.DataFrame, project: pd.DataFrame, estimat
         _plain(time_entry_projects, "projects.time_entry")
         time_entry_projects = time_entry_projects["prj_key"].dropna().unique()
     elif not isinstance(time_entry_projects, (list, tuple, set, frozenset, np.ndarray, pd.Index, pd.api.extensions.ExtensionArray)):
-        raise FrameError("time_entry_projects is a list of prj_key values or the projects.time_entry frame (a Series or a groupby is refused; pass .unique() or the frame)")
+        raise FrameError(f"time_entry_projects is a list of prj_key values or the projects.time_entry frame (a Series or a groupby is refused; pass .unique() or the frame) (got {type(time_entry_projects).__name__})")
     _need(project, ["prj_key", "final_cost", "route_length_m"])
     for name, f, cols in (("projects.estimate_version", estimate_version, ["prj_key", "type"]), ("projects.project_role", project_role, ["prj_key"])):
         if not isinstance(f, pd.DataFrame):

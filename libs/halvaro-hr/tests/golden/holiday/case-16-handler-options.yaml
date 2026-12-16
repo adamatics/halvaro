@@ -1,0 +1,33 @@
+name: Each option settles its days; doing nothing leaves the days at risk to the holiday fund
+function: handler_options
+cites: [dk/ferieloven/p-0006, dk/ferieloven/p-0021, dk/ferieloven/p-0023, dk/ferieloven/p-0024, dk/ferieloven/p-0034]
+by_hand: The position of case 15 has 11.5 open days, 2 planned before the deadline, the fifth week and the rest at risk. Planning settles all open days, a transfer or a payout the fifth week, and doing nothing leaves the days at risk.
+let:
+  fifth: "=fact('legal.DK.holiday.carryover.default_max_days')"
+input:
+  position:
+    lapse_position:
+      ent:
+        columns: [emp_key, holiday_year, entitlement_days, carried_in_days, carry_over_agreement]
+        rows:
+          - [EMP-1, "2025/26", "=fact('legal.DK.holiday.annual_days')", 0.0, false]
+          - [EMP-1, "2026/27", "=fact('legal.DK.holiday.annual_days')", 4.0, false]
+      acc:
+        columns: [emp_key, holiday_year, period, accrued_days, taken_days]
+        rows:
+          - [EMP-1, "2025/26", "2026-08", 12.5, 0.0]
+          - [EMP-1, "2026/27", "2026-10", 0.0, 1.0]
+      leave:
+        columns: [emp_key, leave_type, status, start, end, days]
+        rows:
+          - [EMP-1, holiday, approved, 2026-12-07, 2026-12-08, 2.0]
+      emp_key: EMP-1
+      holiday_year: "2025/26"
+      as_of: 2026-11-30
+      taking_months: 4
+expect:
+  rows:
+    - {key: plan, settles_days: 11.5}
+    - {key: transfer, settles_days: "=min(9.5, fifth)"}
+    - {key: payout, settles_days: "=min(9.5, fifth)"}
+    - {key: nothing, settles_days: "=max(9.5 - fifth, 0)"}

@@ -24,7 +24,7 @@ args:
   ground_causes: ground_conditions
 raises:
   error: FrameError
-  message: ground_causes must be a list of cause codes
+  message: ground_causes must be a list of cause codes (got 'ground_conditions')
   names:
   - ground_causes
   - list

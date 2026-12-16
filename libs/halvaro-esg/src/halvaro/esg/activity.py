@@ -13,6 +13,7 @@ from halvaro.core import FrameError, convert, violations
 
 from ._guard import staged
 from ._util import _need
+from ._tail import value_text
 
 _UNIT_BY_CARRIER = {"diesel": "l", "petrol": "l", "natural_gas": "kWh", "electricity": "kWh", "district_heat": "MWh"}       # PROPOSED: the measured units of the baseline meters (candidate rule, not asserted)
 _SCOPE_BY_CARRIER = {"diesel": 1, "petrol": 1, "natural_gas": 1, "electricity": 2, "district_heat": 2}                      # PROPOSED: same
@@ -153,7 +154,7 @@ def consumption_by(c: pd.DataFrame, m: pd.DataFrame, by: str, p0: str, p1: str, 
     if a > b:
         raise FrameError(f"p0 {a} is after p1 {b}")
     if isinstance(exclude_kinds, str) or (exclude_kinds is not None and not all(isinstance(k, str) for k in exclude_kinds)):
-        raise FrameError("exclude_kinds is a sequence of meter kinds, not a single string")
+        raise FrameError(f"exclude_kinds is a sequence of meter kinds, not a single string (got {value_text(exclude_kinds)})")
     x = _joined(c, m, [], list(dict.fromkeys(["kind"] if exclude_kinds else []) | dict.fromkeys([] if by == "carrier" else [_BY[by]])))
     if exclude_kinds:
         x = x[~x["kind"].isin(list(exclude_kinds))]

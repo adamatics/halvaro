@@ -25,7 +25,7 @@ args:
   usage_types: issue_project
 raises:
   error: FrameError
-  message: usage_types must be a tuple of movement types
+  message: usage_types must be a tuple of movement types (got 'issue_project')
   names:
   - usage_types
   - tuple

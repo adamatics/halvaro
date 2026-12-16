@@ -18,7 +18,7 @@ args:
   - de_all
 raises:
   error: FrameError
-  message: rules is a mapping of rule name to filter fields
+  message: rules is a mapping of rule name to filter fields (got list)
   names:
   - rules
   - mapping

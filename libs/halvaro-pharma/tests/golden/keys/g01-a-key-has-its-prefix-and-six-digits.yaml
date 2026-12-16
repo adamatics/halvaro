@@ -1,0 +1,5 @@
+id: g01-a-key-has-its-prefix-and-six-digits
+rule: a key of the pharma API is the prefix of its column, a dash and six digits; the key is returned unchanged
+function: check_key
+args: {column: sit_key, key: PHSIT-000005}
+expect_value: PHSIT-000005

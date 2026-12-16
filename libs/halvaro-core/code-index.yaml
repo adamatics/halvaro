@@ -1100,4 +1100,4 @@ functions:
   stage: null
   summary: Use this when you need the text 'synthetic data' that goes in the corner
     of every chart, table and map, in both modes.
-snapshot: 3df67b0bb41ccdb8ef48cf3ebfe09721cc9413e7af90eb308687645a9f7c9474
+snapshot: be7e0e8466b9141b867b393f1abebfc578fcc89635ad60bb7690093ded713c75

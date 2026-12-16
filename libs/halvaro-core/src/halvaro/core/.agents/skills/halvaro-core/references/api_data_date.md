@@ -20,9 +20,10 @@ datetime.date: the data date.
 
 ## Raises
 
+ApiBadRequest: attempts is less than 1.
 ApiUnavailable: no header, or 429, 502, 503, 504 on every attempt.
 ApiTruncated: the header is not a date.
-ApiRefused: 401 or 403.
+ApiRefused: 401 or 403, or a redirect to a sign-in page.
 
 ## Example
 

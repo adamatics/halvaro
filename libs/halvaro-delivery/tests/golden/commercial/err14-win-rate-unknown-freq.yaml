@@ -15,7 +15,7 @@ args:
   freq: week
 raises:
   error: FrameError
-  message: freq is year, quarter, month or None
+  message: freq is year, quarter, month or None (got 'week')
   names:
   - freq
   - month

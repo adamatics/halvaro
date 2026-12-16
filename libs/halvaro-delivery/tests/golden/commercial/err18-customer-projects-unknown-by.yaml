@@ -18,7 +18,7 @@ args:
   by: region
 raises:
   error: FrameError
-  message: by is customer or tier
+  message: by is customer or tier (got 'region')
   names:
   - by
   - tier

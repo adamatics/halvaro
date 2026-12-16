@@ -16,7 +16,7 @@ args:
   site: 5
 raises:
   error: FrameError
-  message: site and status are single keys given as text
+  message: site and status are single keys given as text (got 5 and 'in_service')
   names:
   - site
   - status

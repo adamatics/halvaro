@@ -1,0 +1,8 @@
+# Golden error case of halvaro-hr.taking_deadline: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: taking_deadline
+why: a negative number of months is not a taking period
+args:
+- "2025/26"
+- -1
+raises: FrameError
+message: taking_months must be a whole number of 0 or more, it is -1

@@ -43,7 +43,8 @@ def _frames():
 
 
 def test_every_model_field_has_a_description_and_a_unit_from_the_vocabulary():
-    assert set(RESULT_MODELS) == {"holiday_balance", "holiday_ledger", "carry_over_position", "carry_over_projection", "accrual_expected", "leave_vs_ledger", "high_carry_over"}
+    assert set(RESULT_MODELS) == {"holiday_balance", "holiday_ledger", "carry_over_position", "carry_over_projection", "accrual_expected", "leave_vs_ledger", "high_carry_over",
+                                  "planned_holiday_split", "lapse_position", "lapse_positions", "lapse_summary", "handler_options"}
     for name, model in RESULT_MODELS.items():
         specs = model.columns()
         assert specs and all(isinstance(c, ColumnSpec) for c in specs), name
@@ -100,8 +101,9 @@ def test_the_return_types_are_pinned():
     assert isinstance(hr.holiday_year_label("DK", D(2026, 9, 1)), str) and isinstance(hr.holiday_year_bounds("2026/27"), tuple), "these two return what they returned before"
     assert isinstance(hr.holiday_balance(ENT, ACC, "EMP-1", "2026/27", D(2026, 9, 30)), hr.HolidayBalance)
     expected = {"holiday_ledger": hr.LedgerRows, "carry_over_position": hr.CarryOverRows, "carry_over_projection": hr.CarryOverProjectionRows, "accrual_expected": hr.AccrualRows,
-                "leave_vs_ledger": hr.LeaveLedgerRows, "high_carry_over": hr.HighCarryOverRows}
-    assert RESULT_CONTAINERS == expected and set(RESULT_CONTAINERS) == set(RESULT_MODELS) - {"holiday_balance"}
+                "leave_vs_ledger": hr.LeaveLedgerRows, "high_carry_over": hr.HighCarryOverRows, "lapse_positions": hr.LapsePositions}
+    single = {"holiday_balance", "planned_holiday_split", "lapse_position", "lapse_summary", "handler_options"}       # one model (or a tuple of them), not a container
+    assert RESULT_CONTAINERS == expected and set(RESULT_CONTAINERS) == set(RESULT_MODELS) - single
     for name, result in _results().items():
         assert type(result) is expected[name] and isinstance(result, Sequence) and not isinstance(result, pd.DataFrame), name
         assert all(type(row) is RESULT_MODELS[name] for row in result) and len(result) > 0, name

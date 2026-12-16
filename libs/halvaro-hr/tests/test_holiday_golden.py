@@ -3,6 +3,7 @@
 A case holds the input, the expected output and the provisions it cites. A string that starts with "=" is a formula over core facts (fact('id')), date(y, m, d), days(n), round, min, max, abs and the
 names of the case's `let` block, so no legal number is typed in a case. The expected values are written by hand from the rule and the facts, not taken from the function.
 Expect blocks: `value` (a text, or a list for a tuple), `fields` (some keys of a dict) or `rows` (one dict per row of the frame, the listed columns only, the row count must match).
+An input `{lapse_position: {...}}` is the result of lapse_position over those inputs (the position handler_options reads).
 """
 import ast
 import datetime as dt
@@ -17,7 +18,8 @@ from halvaro.core import fact
 from halvaro.hr.holiday_results import RESULT_CONTAINERS
 
 GOLDEN = Path(__file__).resolve().parent / "golden" / "holiday"
-FUNCTIONS = {"holiday_year_label", "holiday_year_bounds", "holiday_balance", "holiday_ledger", "carry_over_position", "carry_over_projection", "accrual_expected", "leave_vs_ledger", "high_carry_over"}
+FUNCTIONS = {"holiday_year_label", "holiday_year_bounds", "holiday_balance", "holiday_ledger", "carry_over_position", "carry_over_projection", "accrual_expected", "leave_vs_ledger", "high_carry_over",
+             "taking_deadline", "lapse_position", "handler_options"}                     # the lapse functions since 1.1 (issue #833)
 RESULT_CONTAINERS_TYPES = tuple(RESULT_CONTAINERS.values())
 _CALLS = {"fact": lambda i: fact(i).value, "date": dt.date, "days": lambda n: dt.timedelta(days=n), "round": round, "min": min, "max": max, "abs": abs}
 
@@ -60,6 +62,8 @@ def build_input(spec: dict, names: dict) -> dict:
     for key, value in spec.items():
         if isinstance(value, dict) and "columns" in value and "rows" in value:
             out[key] = pd.DataFrame([resolve(r, names) for r in value["rows"]], columns=value["columns"])
+        elif isinstance(value, dict) and set(value) == {"lapse_position"}:      # an input that is itself a result: the position of handler_options
+            out[key] = hr.lapse_position(**build_input(value["lapse_position"], names))
         else:
             out[key] = resolve(value, names)
     return out
@@ -95,8 +99,10 @@ def test_golden_case(stem, case):
     result = getattr(hr, case["function"])(**build_input(case["input"], names))
     if isinstance(result, RESULT_CONTAINERS_TYPES):          # typed results (issue #233): the cases are written over the columns and keys, so read the frame or the dict form
         result = result.to_frame()
-    elif isinstance(result, hr.HolidayBalance):
+    elif isinstance(result, (hr.HolidayBalance, hr.LapsePosition)):
         result = result.to_dict()
+    elif isinstance(result, tuple) and result and all(isinstance(r, hr.HandlerOption) for r in result):
+        result = pd.DataFrame([r.to_dict() for r in result])
     expect = resolve(case["expect"], names)
     assert set(expect) <= {"value", "fields", "rows"}, f"{stem}: unknown expect block"
     if "value" in expect:

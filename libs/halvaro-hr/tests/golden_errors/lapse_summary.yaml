@@ -1,0 +1,8 @@
+# Golden error case of halvaro-hr.lapse_summary: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: lapse_summary
+why: the positions are keys, not results of lapse_position
+args:
+- [EMP-1]
+- {}
+raises: FrameError
+message: lapse_summary needs LapsePosition items, got str

@@ -1,4 +1,4 @@
-"""Type aliases of the public signatures (lane P3, #457): what a date, a time or a window argument accepts."""
+"""Type aliases of the public signatures: what a date, a time or a window argument accepts."""
 from __future__ import annotations
 
 import datetime as dt

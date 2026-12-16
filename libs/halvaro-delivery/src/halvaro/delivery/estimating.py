@@ -13,6 +13,7 @@ from halvaro.core import FrameError, fact
 
 from ._guard import staged
 from ._types import DateLike
+from ._tail import value_text
 
 _KB = ("DA.REF.212",)
 _TYPES = ("tender", "budget", "forecast", "final")        # the estimate version types (plan 3.4); several forecast versions may exist, the latest one counts
@@ -488,15 +489,15 @@ def contingency_advice(overrun_dist: pd.DataFrame, shares: pd.DataFrame, lines: 
         >>> (r.n, r.n_legacy)
         (4, 1)"""
     if quantile not in ("q25", "median", "q75"):
-        raise FrameError("quantile is q25, median or q75")
+        raise FrameError(f"quantile is q25, median or q75 (got {value_text(quantile)})")
     rule = fact("policy.delivery.contingency_method")
     _frame_need(overrun_dist, ["measure", "n", "n_legacy", quantile], "overrun_distribution")
     _frame_need(shares, ["view", "cause_code", "days"], "cause_shares")
     _frame_need(lines, ["prj_key", "type", "cst_key", "amount"], "estimate lines")
     if quantile not in ("q25", "median", "q75"):
-        raise FrameError("quantile is q25, median or q75")
+        raise FrameError(f"quantile is q25, median or q75 (got {value_text(quantile)})")
     if isinstance(ground_causes, (str, bytes)):
-        raise FrameError("ground_causes must be a list of cause codes")
+        raise FrameError(f"ground_causes must be a list of cause codes (got {value_text(ground_causes)})")
     sch = overrun_dist[overrun_dist["measure"] == schedule_measure]
     if len(sch) != 1:
         raise FrameError(f"overrun_distribution needs exactly one '{schedule_measure}' row")
@@ -514,7 +515,7 @@ def contingency_advice(overrun_dist: pd.DataFrame, shares: pd.DataFrame, lines: 
     t = lines[lines["type"] == "tender"]
     if projects is not None:
         if isinstance(projects, (str, bytes)):
-            raise FrameError("projects must be a list of prj_key values")
+            raise FrameError(f"projects must be a list of prj_key values (got {value_text(projects)})")
         t = t[t["prj_key"].isin(list(projects))]
     per = t.groupby("prj_key")["amount"].sum()
     ct = t[t["cst_key"] == contingency_code].groupby("prj_key")["amount"].sum().reindex(per.index).fillna(0.0)

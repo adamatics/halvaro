@@ -9,6 +9,7 @@ import halvaro.hr as hr
 LIB = Path(__file__).resolve().parents[1]
 SKILL = LIB / "src" / "halvaro" / "hr" / ".agents" / "skills" / "halvaro-hr-holiday"
 NINE = ("holiday_year_label", "holiday_year_bounds", "holiday_balance", "holiday_ledger", "carry_over_position", "carry_over_projection", "accrual_expected", "leave_vs_ledger", "high_carry_over")
+LAPSE = ("taking_deadline", "planned_holiday_split", "lapse_position", "lapse_positions", "lapse_summary", "handler_options")      # since 1.1, issue #833
 
 
 def test_skill_md_has_the_open_format_header_and_names_the_folder():
@@ -20,7 +21,7 @@ def test_skill_md_has_the_open_format_header_and_names_the_folder():
 
 def test_only_the_nine_holiday_functions_are_described():
     pages = "\n".join(p.read_text(encoding="utf-8") for p in SKILL.rglob("*.md"))
-    others = [n for n in hr.__all__ if n[0].islower() and n not in NINE and n != "__version__" and re.search(rf"\b{n}\b", pages)]
+    others = [n for n in hr.__all__ if n[0].islower() and n not in NINE + LAPSE and n != "__version__" and re.search(rf"\b{n}\b", pages)]
     assert not others, f"the skill names functions that are not holiday functions: {others}"
 
 

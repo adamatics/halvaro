@@ -1239,6 +1239,7 @@ ApiBadRequest: a bad date or key, or a wrong option.
 ApiRefused: the token is not accepted.
 ApiUnavailable: the API stayed busy or down.
 ApiTruncated: an answer is cut off or does not follow the page contract.
+RestrictedColumnRefusal: an answer holds a column that is restricted in any table (the HR API never sends one).
 
 ## Example
 

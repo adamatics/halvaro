@@ -1,0 +1,32 @@
+functions:
+- deprecated: null
+  facts: []
+  id: halvaro.pharma.keys.check_as_of
+  kb: []
+  kb_versions: []
+  library: halvaro-pharma
+  parameters:
+  - as_of
+  - data_date
+  restricted: []
+  since: 0.1.0
+  sources: []
+  stage: null
+  summary: Use this when you need the as-of day of a call as a real date, and want
+    a day after the data date refused before the call.
+- deprecated: null
+  facts: []
+  id: halvaro.pharma.keys.check_key
+  kb: []
+  kb_versions: []
+  library: halvaro-pharma
+  parameters:
+  - column
+  - key
+  restricted: []
+  since: 0.1.0
+  sources: []
+  stage: null
+  summary: Use this when you need to know that a key has the form the pharma API accepts
+    for its column, before you send it.
+snapshot: be7e0e8466b9141b867b393f1abebfc578fcc89635ad60bb7690093ded713c75

@@ -28,7 +28,7 @@ args:
   blocked: {}
 raises:
   error: FrameError
-  message: items and zones are lists of text keys
+  message: items and zones are lists of text keys (got [5])
   names:
   - items
   - zones

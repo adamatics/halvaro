@@ -1,0 +1,5 @@
+id: g02-a-key-of-another-kind-is-refused
+rule: an item key in a site column is refused before anything is sent, and the message names the column and an example
+function: check_key
+args: {column: sit_key, key: PHITM-000001}
+raises: {error: FrameError, contains: [sit_key, PHITM-000001, PHSIT-000001]}

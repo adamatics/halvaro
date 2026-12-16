@@ -24,7 +24,7 @@ args:
   projects: PRJ-900001
 raises:
   error: FrameError
-  message: projects must be a list of prj_key values
+  message: projects must be a list of prj_key values (got 'PRJ-900001')
   names:
   - projects
   - list

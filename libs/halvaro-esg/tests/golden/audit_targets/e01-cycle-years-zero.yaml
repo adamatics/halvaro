@@ -6,5 +6,5 @@ frames:
 args: {as_of: "2031-06-01", cycle_years: 0}
 raises:
   error: FrameError
-  message: "cycle_years must be a whole number of years, from 1 to 100"
+  message: "cycle_years must be a whole number of years, from 1 to 100 (got 0)"
   names: [cycle_years, "1 to 100"]

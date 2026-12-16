@@ -9,3 +9,24 @@ changes:
     before: A totals row with a null year was not caught by the check for nulls and failed later with a ValueError from the conversion of NaN to an integer.
     after: A null year is refused with FrameError "the scope totals have nulls", like a null in any other number of the row. Totals with a year are not affected.
     class: correction
+  - id: BC-ESG-0002
+    date: 2026-11-20
+    functions:
+      - halvaro.esg.activity.consumption_by
+      - halvaro.esg.audit_targets.audit_schedule
+      - halvaro.esg.audit_targets.target_progress
+      - halvaro.esg.footprint.limit_check
+      - halvaro.esg.footprint.tender_estimate
+      - halvaro.esg.ghg.renewable_effect
+      - halvaro.esg.ghg.winter_decomposition
+      - halvaro.esg.levers.lever_report
+      - halvaro.esg.recompute.expected_goods_lines
+      - halvaro.esg.recompute.expected_lines_s123
+      - halvaro.esg.recompute.expected_service_lines
+      - halvaro.esg.recompute.expected_waste_lines
+      - halvaro.esg.score.scorecard
+    facts: []
+    kb: []
+    before: 15 input checks named the argument and what is allowed but not the value received (standard 3.7.5).
+    after: The same checks raise the same FrameError with the same text and a tail that names the value received, for example "metres must be a positive number of route metres (got -3.0)". Only the message text changes; which inputs are refused does not change (#531). The value is kept short; a frame, Series, array or mapping gives its type name, a long text or number is cut or gives its type, so the error stays a FrameError for any input.
+    class: correction

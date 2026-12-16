@@ -11,6 +11,7 @@ Finance library of the Halvaro Infra estate: ledger, subledgers, project view, e
 ## Workflows (one notebook each)
 
 - [A cash forecast against the bank and the floor](cash-forecast-and-floor.md): Does a weekly cash forecast tie to the bank and chain from week to week, and in which week does its low case fall below the minimum cash floor?
+- [From the Finance and Procurement APIs to a trial balance check](finance-api-route.md): How does an app get the trial balance, the project figures and the purchase orders from the Finance and Procurement APIs, and what does it get when the API does not know the entity, has no data for a month, or hides rows behind a default filter?
 - [Payroll tie-out: the pay HR implies against the pay the ledger booked](payroll-tie-out.md): Does the gross pay in the ledger equal the gross pay that the employment terms of HR imply, per cost centre and month, and what do the employer pension and social contributions come to on that pay?
 - [From VAT in the ledger to the payment in the bank](vat-payment-and-bank.md): Is the VAT of a month, as the ledger lines say it, the VAT that was paid the month after, and does the bank balance after the payment agree with the payments?
 
@@ -20,6 +21,7 @@ Finance library of the Halvaro Infra estate: ledger, subledgers, project view, e
 - `halvaro-finance-reference/references/employer_oncosts.md`
 - `halvaro-finance-reference/references/ledger_gross_pay.md`
 - `halvaro-finance-reference/references/tie_out.md`
+- `halvaro-finance-reference/references/translation_check.md`
 - `halvaro-finance/references/bank_reconciliation.md`
 - `halvaro-finance/references/cash_forecast_checks.md`
 - `halvaro-finance/references/liquidity_headroom.md`

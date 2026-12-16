@@ -10,7 +10,7 @@ args:
   by: week
 raises:
   error: FrameError
-  message: by is month or year
+  message: by is month or year (got 'week')
   names:
   - by
   - month or year

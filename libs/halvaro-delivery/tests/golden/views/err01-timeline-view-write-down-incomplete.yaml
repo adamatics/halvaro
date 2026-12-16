@@ -13,7 +13,7 @@ args:
     date: '2031-01-05'
 raises:
   error: FrameError
-  message: write_down needs date, amount and currency
+  message: write_down needs date, amount and currency (missing ['amount', 'currency'])
   names:
   - write_down
   - amount

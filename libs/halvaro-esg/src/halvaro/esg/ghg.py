@@ -16,6 +16,7 @@ from halvaro.core import FrameError, fact, make_envelope
 
 from ._guard import staged, unwrapped
 from ._util import Provenance, _basis, _need, _num, _period_text
+from ._tail import value_text
 
 _L = tuple(f"energy-esg.emission_line.{c}" for c in ("le_key", "period", "scope", "category", "line_no", "method", "ghg_category", "kgco2e", "is_superseded", "restated_from_period"))
 _ALL_CATEGORIES = ("3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15")
@@ -343,7 +344,7 @@ def renewable_effect(L: pd.DataFrame, C: pd.DataFrame, before: Sequence[str] | N
         a = tuple(after)
     if before is None:
         if len(a) != 2:
-            raise FrameError("after must be a (first, last) pair of periods in order")
+            raise FrameError(f"after must be a (first, last) pair of periods in order (got {value_text(after)})")
         b = ((pd.Period(a[0], "M") - 12).strftime("%Y-%m"), (pd.Period(a[0], "M") - 1).strftime("%Y-%m"))
     else:
         b = tuple(before)
@@ -479,7 +480,7 @@ def winter_decomposition(C: pd.DataFrame, M: pd.DataFrame, MA: pd.DataFrame, now
     if _months(*prev) != _months(*now):
         raise FrameError("the two windows must have the same number of months")
     if by not in ("meter", "kind", "asset_type"):
-        raise FrameError("by is meter, kind or asset_type")
+        raise FrameError(f"by is meter, kind or asset_type (got {value_text(by)})")
     _need(C, ["mtr_key", "period", "quantity", "unit"], "energy-esg.energy_consumption")
     _need(M, ["mtr_key", "carrier", "kind", "unit"], "energy-esg.energy_meter")
     _need(MA, ["mtr_key", "asset_type"], "energy-esg.energy_meter_asset")

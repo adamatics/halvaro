@@ -18,6 +18,7 @@ from ._util import Provenance
 from halvaro.core import make_envelope
 from ._types import DateLike
 import dataclasses
+from ._tail import value_text
 
 
 def _prov(value: Any, function: str, sources: Sequence[str], *warnings: str) -> Provenance:
@@ -94,11 +95,11 @@ def audit_schedule(A: pd.DataFrame, as_of: DateLike, *, cycle_years: int = 4, co
     """
     _need(A, ["site_key", "audit_date", "due_date", "status"], "energy-esg.energy_audit")
     if isinstance(cycle_years, bool) or not isinstance(cycle_years, (int, np.integer)) or cycle_years < 1 or cycle_years > 100:
-        raise FrameError("cycle_years must be a whole number of years, from 1 to 100")
+        raise FrameError(f"cycle_years must be a whole number of years, from 1 to 100 (got {value_text(cycle_years)})")
     cycle_years = int(cycle_years)
     d = _day(as_of, "as_of")
     if isinstance(ignored, (str, bytes)):
-        raise FrameError("ignored must be a tuple of statuses")
+        raise FrameError(f"ignored must be a tuple of statuses (got {value_text(ignored)})")
     if A["status"].isna().any() or A["site_key"].isna().any():
         raise FrameError("energy-esg.energy_audit has a row without a status or a site_key")
     norm = lambda v: str(v).strip().lower()                                                         # noqa: E731
@@ -180,16 +181,16 @@ def target_progress(T: pd.DataFrame, L: pd.DataFrame, as_of: DateLike, *, year: 
         raise FrameError("energy-esg.target has more than one row for a target")
     d = _day(as_of, "as_of")
     if basis not in ("current", "first_booked"):
-        raise FrameError("basis is current or first_booked")
+        raise FrameError(f"basis is current or first_booked (got {value_text(basis)})")
     if T.empty:
         raise FrameError("energy-esg.target has no rows")
     if T[["baseline_value", "target_value", "baseline_year", "target_year"]].isna().any().any():
         raise FrameError("energy-esg.target has nulls in a baseline or target value or year")
     y = (d.year - 1) if year is None else year
     if isinstance(y, bool) or not isinstance(y, (int, np.integer)):
-        raise FrameError("year must be a whole year")
+        raise FrameError(f"year must be a whole year (got {value_text(year)})")
     if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float, np.number)) or not np.isfinite(tolerance) or tolerance < 0:
-        raise FrameError("tolerance must be a number of zero or more")
+        raise FrameError(f"tolerance must be a number of zero or more (got {value_text(tolerance)})")
     Lc = L[~L["is_superseded"].astype(bool)] if basis == "current" else L[L["restated_from_period"].isna()]
     ycut = int(y)
     late = pd.Timestamp(year=ycut, month=12, day=31) > d                                          # the year is not over on the day

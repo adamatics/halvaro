@@ -15,6 +15,7 @@ from halvaro.core import FrameError, fact, make_envelope
 
 from ._guard import staged
 from ._util import Provenance, _basis, _days, _need, _num
+from ._tail import value_text
 
 _COMPONENTS = ("materials", "transport", "site", "subcontractor")
 _COMPONENT_MAP = {("3.1", "purchased_goods"): "materials", ("3.1", "purchased_services"): "subcontractor", ("3.4", "upstream_transport"): "transport"}       # PROPOSED: scope 1 and 3.3 are the site component
@@ -287,7 +288,7 @@ def limit_check(pm: pd.DataFrame, cs: pd.DataFrame, limit: float) -> LimitCheck:
     try:
         limit = float(limit)
     except OverflowError:
-        raise FrameError("limit is too large") from None
+        raise FrameError(f"limit is too large (got {value_text(limit)})") from None
     if not np.isfinite(limit) or limit <= 0:
         raise FrameError(f"limit must be a positive number of kg per metre, not {limit!r}")
     if cs["prj_key"].duplicated().any() or pm["prj_key"].duplicated().any():
@@ -431,7 +432,7 @@ def tender_estimate(EB: pd.DataFrame, CC: pd.DataFrame, PF: pd.DataFrame, P: pd.
     _need(PF, ["prj_key", "period", *[f"{c}_kgco2e" for c in _COMPONENTS], "total_kgco2e"], "energy-esg.project_footprint")
     _need(P, ["prj_key", "route_length_m"], "projects.project")
     if isinstance(metres, bool) or not isinstance(metres, (int, float, np.integer)) or not np.isfinite(float(metres)) or metres <= 0:
-        raise FrameError("metres must be a positive number of route metres")
+        raise FrameError(f"metres must be a positive number of route metres (got {value_text(metres)})")
     if CC["cst_key"].duplicated().any() or P["prj_key"].duplicated().any():
         raise FrameError("projects.cost_code and projects.project need one row per key")
     cmap = dict(_CAT_COMPONENT if component_of_category is None else component_of_category)

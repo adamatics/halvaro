@@ -13,7 +13,7 @@ args:
   to_type: tender
 raises:
   error: FrameError
-  message: from_type and to_type must differ
+  message: from_type and to_type must differ (both are 'tender')
   names:
   - from_type
   - to_type

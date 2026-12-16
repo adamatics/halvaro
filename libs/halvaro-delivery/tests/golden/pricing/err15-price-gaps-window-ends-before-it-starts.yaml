@@ -17,7 +17,7 @@ args:
   - '2031-01-01'
 raises:
   error: FrameError
-  message: window ends before it starts
+  message: window ends before it starts (got ['2031-02-01', '2031-01-01'])
   names:
   - window
   - ends before it starts

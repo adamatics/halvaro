@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77", "setuptools-scm==10.3.4"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "halvaro-pharma"
+dynamic = ["version"]
+description = "Read-only client and loaders for the Halvaro Pharma estate: supply, stock, cases and batches, as frames with provenance."
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = ["halvaro-core>=0.1,<0.2", "pandas>=2.0,<3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyyaml>=6"]
+
+# Version from the Git tag halvaro-pharma/v<major>.<minor>.<patch> (standard 1.4, the form of halvaro-hr and halvaro-finance). setuptools-scm reads the local repository, no network.
+# The build writes src/halvaro/pharma/_version_scm.py (git-ignored, into the wheel); the tracked _version.py imports it and keeps the fallback for a checkout that is not built.
+[tool.setuptools_scm]
+root = "../.."
+tag_regex = "^halvaro-pharma/v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "halvaro-pharma/v*"]
+version_file = "src/halvaro/pharma/_version_scm.py"
+fallback_version = "0.1.0"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[tool.setuptools.package-data]
+"halvaro.pharma" = ["py.typed", ".agents/skills/*/SKILL.md", ".agents/skills/*/references/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "repo_tests"]
+pythonpath = ["src", "../halvaro-core/src"]
+addopts = "-q --strict-markers"
+markers = [
+    "release: needs an exported release (set HALVARO_PHARMA_RELEASE or build the profile pharma-island into build/out/pharma)",
+]
+
+[tool.ruff]
+line-length = 200
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["halvaro"]

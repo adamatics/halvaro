@@ -1,0 +1,10 @@
+# Golden error case of halvaro-hr.planned_holiday_split: the message is the golden text (tests/test_golden_errors.py); change it only on purpose.
+function: planned_holiday_split
+why: the frame is empty, so the columns the function reads are missing
+args:
+- frame: {}
+- EMP-1
+- 2026-12-31
+- 2026-11-30
+raises: FrameError
+message: hr.leave_record frame lacks column(s) emp_key, leave_type, status, start, end, days

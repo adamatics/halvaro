@@ -17,7 +17,7 @@ args:
   overrides: 5
 raises:
   error: FrameError
-  message: overrides must be a mapping of filter fields
+  message: overrides must be a mapping of filter fields (got int)
   names:
   - overrides
   - mapping

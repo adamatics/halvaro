@@ -1,0 +1,9 @@
+name: The taking period ends at the end of the month that lies the taking months after the holiday year
+function: taking_deadline
+cites: [dk/ferieloven/p-0006]
+by_hand: The holiday year 2025/26 ends with August 2026. Four months later is December 2026, and the period ends on the last day of that month. The number of months is the caller's, read from the law.
+input:
+  holiday_year: "2025/26"
+  taking_months: 4
+expect:
+  value: "=date(2026, 12, 31)"

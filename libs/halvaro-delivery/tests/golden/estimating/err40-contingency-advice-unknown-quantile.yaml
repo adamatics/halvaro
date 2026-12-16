@@ -24,7 +24,7 @@ args:
   quantile: q90
 raises:
   error: FrameError
-  message: quantile is q25, median or q75
+  message: quantile is q25, median or q75 (got 'q90')
   names:
   - q25
   - q75

@@ -10,5 +10,5 @@ frames:
 args: {"exclude_categories": "cable"}
 raises:
   error: FrameError
-  message: "exclude_categories must be a tuple of item categories"
+  message: "exclude_categories must be a tuple of item categories (got 'cable')"
   names: ["exclude_categories", "tuple"]

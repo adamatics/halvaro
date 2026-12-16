@@ -651,6 +651,21 @@ functions:
     with, and whether the carry-in stored for it agrees.
 - deprecated: null
   facts:
+  - legal.DK.holiday.carryover.default_max_days
+  id: halvaro.hr.holiday.handler_options
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - position
+  restricted: []
+  since: 1.1.0
+  sources: []
+  stage: null
+  summary: Use this when you need the days each option of a holiday handler settles
+    for one person's lapse position.
+- deprecated: null
+  facts:
   - legal.DK.holiday.label_format
   - legal.DE.holiday.label_format
   - policy.holiday.high_carry_over_days
@@ -778,6 +793,121 @@ functions:
     for DK or DE.
 - deprecated: null
   facts:
+  - legal.DK.holiday.carryover.default_max_days
+  - legal.DK.holiday.carryover.agreement_max_days
+  - legal.DK.holiday.holiday_year_start.month
+  - legal.DE.holiday.holiday_year_start.month
+  - legal.DK.holiday.holiday_year_start.day
+  - legal.DE.holiday.holiday_year_start.day
+  - legal.DK.holiday.label_format
+  - legal.DE.holiday.label_format
+  - policy.holiday.high_carry_over_days
+  id: halvaro.hr.holiday.lapse_position
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - ent
+  - acc
+  - leave
+  - emp_key
+  - holiday_year
+  - as_of
+  - taking_months
+  - review_threshold
+  restricted: []
+  since: 1.1.0
+  sources:
+  - hr.holiday_entitlement.emp_key
+  - hr.holiday_entitlement.holiday_year
+  - hr.holiday_entitlement.carried_in_days
+  - hr.holiday_entitlement.carry_over_agreement
+  - hr.holiday_entitlement.opening_balance
+  - hr.holiday_accrual.emp_key
+  - hr.holiday_accrual.holiday_year
+  - hr.holiday_accrual.period
+  - hr.holiday_accrual.accrued_days
+  - hr.holiday_accrual.taken_days
+  - hr.leave_record.emp_key
+  - hr.leave_record.leave_type
+  - hr.leave_record.status
+  - hr.leave_record.start
+  - hr.leave_record.end
+  - hr.leave_record.days
+  - hr.leave_record.lv_key
+  - hr.holiday_entitlement.entitlement_days
+  stage: day1
+  summary: Use this when you need what is left of one person's Danish holiday year
+    at a date under the law, what is at risk at the deadline, and what the HR system
+    dropped.
+- deprecated: null
+  facts:
+  - legal.DK.holiday.carryover.default_max_days
+  - legal.DK.holiday.carryover.agreement_max_days
+  - legal.DK.holiday.holiday_year_start.month
+  - legal.DE.holiday.holiday_year_start.month
+  - legal.DK.holiday.holiday_year_start.day
+  - legal.DE.holiday.holiday_year_start.day
+  - legal.DK.holiday.label_format
+  - legal.DE.holiday.label_format
+  - policy.holiday.high_carry_over_days
+  id: halvaro.hr.holiday.lapse_positions
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - ent
+  - acc
+  - leave
+  - emp_keys
+  - holiday_year
+  - as_of
+  - taking_months
+  - review_threshold
+  restricted: []
+  since: 1.1.0
+  sources:
+  - hr.holiday_entitlement.emp_key
+  - hr.holiday_entitlement.holiday_year
+  - hr.holiday_entitlement.carried_in_days
+  - hr.holiday_entitlement.carry_over_agreement
+  - hr.holiday_entitlement.opening_balance
+  - hr.holiday_accrual.emp_key
+  - hr.holiday_accrual.holiday_year
+  - hr.holiday_accrual.period
+  - hr.holiday_accrual.accrued_days
+  - hr.holiday_accrual.taken_days
+  - hr.leave_record.emp_key
+  - hr.leave_record.leave_type
+  - hr.leave_record.status
+  - hr.leave_record.start
+  - hr.leave_record.end
+  - hr.leave_record.days
+  - hr.leave_record.lv_key
+  - hr.holiday_entitlement.entitlement_days
+  - hr.holiday_entitlement.opening_balance
+  stage: day1
+  summary: Use this when you need lapse_position for a group of people, for example
+    every active employee of one legal entity.
+- deprecated: null
+  facts: []
+  id: halvaro.hr.holiday.lapse_summary
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - positions
+  - departments
+  - department
+  - bins
+  restricted: []
+  since: 1.1.0
+  sources: []
+  stage: null
+  summary: Use this when you need counts and days over a list of lapse positions,
+    in total and per department.
+- deprecated: null
+  facts:
   - legal.DK.holiday.holiday_year_start.month
   - legal.DE.holiday.holiday_year_start.month
   - legal.DK.holiday.holiday_year_start.day
@@ -807,6 +937,51 @@ functions:
   stage: day1
   summary: Use this when you need to check that the holiday leave records agree with
     the days taken in the ledger, per person and holiday year.
+- deprecated: null
+  facts: []
+  id: halvaro.hr.holiday.planned_holiday_split
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - leave
+  - emp_key
+  - deadline
+  - as_of
+  restricted: []
+  since: 1.1.0
+  sources:
+  - hr.leave_record.emp_key
+  - hr.leave_record.leave_type
+  - hr.leave_record.status
+  - hr.leave_record.start
+  - hr.leave_record.end
+  - hr.leave_record.days
+  - hr.leave_record.lv_key
+  stage: day1
+  summary: Use this when you need a person's approved holiday after a date, split
+    into the days on or before a deadline and the days after it.
+- deprecated: null
+  facts:
+  - legal.DK.holiday.holiday_year_start.month
+  - legal.DE.holiday.holiday_year_start.month
+  - legal.DK.holiday.holiday_year_start.day
+  - legal.DE.holiday.holiday_year_start.day
+  - legal.DK.holiday.label_format
+  - legal.DE.holiday.label_format
+  id: halvaro.hr.holiday.taking_deadline
+  kb: []
+  kb_versions: []
+  library: halvaro-hr
+  parameters:
+  - holiday_year
+  - taking_months
+  restricted: []
+  since: 1.1.0
+  sources: []
+  stage: null
+  summary: Use this when you need the last day of the taking period of a Danish holiday
+    year.
 - deprecated: null
   facts:
   - world.window_start
@@ -1390,4 +1565,4 @@ functions:
   stage: day1
   summary: Use this when you want the experience ranking with the staffing status
     of each person on one or more dates.
-snapshot: 3df67b0bb41ccdb8ef48cf3ebfe09721cc9413e7af90eb308687645a9f7c9474
+snapshot: be7e0e8466b9141b867b393f1abebfc578fcc89635ad60bb7690093ded713c75

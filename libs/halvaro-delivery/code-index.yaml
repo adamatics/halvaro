@@ -1720,4 +1720,4 @@ functions:
   stage: month12
   summary: Use this when you need the step from one estimate type to another by cost
     category, per currency, for a waterfall chart.
-snapshot: 3df67b0bb41ccdb8ef48cf3ebfe09721cc9413e7af90eb308687645a9f7c9474
+snapshot: be7e0e8466b9141b867b393f1abebfc578fcc89635ad60bb7690093ded713c75

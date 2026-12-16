@@ -1,6 +1,6 @@
 ---
 name: halvaro-hr-holiday
-description: Use when a task needs a holiday balance, a month by month holiday ledger, a carry-over position or projection, the expected holiday accrual of a month, a check of holiday leave records against the ledger, or a list of high carry-over. Calls the nine holiday functions of the halvaro-hr library. Check these functions before you write your own version.
+description: Use when a task needs a holiday balance, a month by month holiday ledger, a carry-over position or projection, the expected holiday accrual of a month, a check of holiday leave records against the ledger, a list of high carry-over, or the Danish holiday that lapses at the end of the taking period (open days, days at risk, what each handler option settles). Calls the holiday functions of the halvaro-hr library. Check these functions before you write your own version.
 ---
 # Holiday functions of halvaro-hr
 
@@ -32,6 +32,12 @@ A task asks for the holiday balance of a person, the running ledger of a holiday
 | [`accrual_expected`](references/accrual_expected.md) | Use this when you need the holiday accrual a person should have per month, to compare with the ledger and find months that are missing or differ. | `AccrualRows` |
 | [`leave_vs_ledger`](references/leave_vs_ledger.md) | Use this when you need to check that the holiday leave records agree with the days taken in the ledger, per person and holiday year. | `LeaveLedgerRows` |
 | [`high_carry_over`](references/high_carry_over.md) | Use this when you need the people who carry more holiday days into a holiday year than a threshold, so that a person can look at each of them. | `HighCarryOverRows` |
+| [`taking_deadline`](references/taking_deadline.md) | Use this when you need the last day of the taking period of a Danish holiday year. | `dt.date` |
+| [`planned_holiday_split`](references/planned_holiday_split.md) | Use this when you need a person's approved holiday after a date, split into the days on or before a deadline and the days after it. | `PlannedHolidaySplit` |
+| [`lapse_position`](references/lapse_position.md) | Use this when you need what is left of one person's Danish holiday year at a date under the law, what is at risk at the deadline, and what the HR system dropped. | `LapsePosition` |
+| [`lapse_positions`](references/lapse_positions.md) | Use this when you need lapse_position for a group of people, for example every active employee of one legal entity. | `LapsePositions` |
+| [`lapse_summary`](references/lapse_summary.md) | Use this when you need counts and days over a list of lapse positions, in total and per department. | `LapseSummary` |
+| [`handler_options`](references/handler_options.md) | Use this when you need the days each option of a holiday handler settles for one person's lapse position. | `tuple[HandlerOption, ...]` |
 
 ## Reference pages
 

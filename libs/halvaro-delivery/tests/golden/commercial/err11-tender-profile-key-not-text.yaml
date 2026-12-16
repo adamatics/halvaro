@@ -14,6 +14,6 @@ args:
   opp_key: 5
 raises:
   error: FrameError
-  message: opp_key must be one text key
+  message: opp_key must be one text key (got int)
   names:
   - opp_key

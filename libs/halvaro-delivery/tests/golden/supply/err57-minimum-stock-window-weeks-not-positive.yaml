@@ -25,7 +25,7 @@ args:
   window_weeks: 0
 raises:
   error: FrameError
-  message: window_weeks must be a positive number
+  message: window_weeks must be a positive number (got 0)
   names:
   - window_weeks
   - positive

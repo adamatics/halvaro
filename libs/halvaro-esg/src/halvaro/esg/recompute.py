@@ -16,6 +16,7 @@ from halvaro.core import FrameError
 from ._guard import staged, unwrapped
 from ._util import _day, _days, _need
 from .factors import family_key
+from ._tail import value_text
 
 _FUEL_CATEGORY = {"diesel": "fuel_diesel", "petrol": "fuel_petrol", "natural_gas": "fuel_natural_gas"}
 _WTT_CATEGORY = {"diesel": "fuel_wtt_diesel", "petrol": "fuel_wtt_petrol", "natural_gas": "fuel_wtt_natural_gas"}
@@ -54,7 +55,7 @@ def _restate_spec(restate: Mapping[str, Any] | None) -> tuple[int, pd.Timestamp]
         raise FrameError("restate is {'year': 2025, 'factor_date': '2026-01-01'}")
     y = restate["year"]
     if isinstance(y, bool) or not isinstance(y, (int, np.integer)) or not 1900 <= int(y) <= 2200:
-        raise FrameError("restate year must be a whole year from 1900 to 2200")
+        raise FrameError(f"restate year must be a whole year from 1900 to 2200 (got {value_text(y)})")
     return int(y), _day(restate["factor_date"], "restate factor_date")
 
 
@@ -131,7 +132,7 @@ def expected_lines_s123(c: pd.DataFrame, m: pd.DataFrame, f: pd.DataFrame, *, he
             raise FrameError("heat_region_by_site has a site twice")
         heat_region_by_site = heat_region_by_site.to_dict()
     if heat_region_by_site is not None and not isinstance(heat_region_by_site, Mapping):
-        raise FrameError("heat_region_by_site is a mapping from site_key to heat network region")
+        raise FrameError(f"heat_region_by_site is a mapping from site_key to heat network region (got {type(heat_region_by_site).__name__})")
     if m["mtr_key"].duplicated().any() or c.duplicated(["mtr_key", "period"]).any():
         raise FrameError("meters and consumption need one row per mtr_key and per meter and period")
     x = c.merge(m[["mtr_key", "carrier", "kind", "country", "site_key", "le_key", "unit"]].rename(columns={"unit": "meter_unit"}), on="mtr_key", how="left", validate="many_to_one")
@@ -312,7 +313,7 @@ def expected_goods_lines(goods_receipt: pd.DataFrame, po_line: pd.DataFrame, pur
     _need(item, ["itm_key", "category", "footprint_kgco2e_per_unit"], "inventory.item")
     _need(f, ["efac_key", "category", "carrier", "region", "method", "kgco2e_per_unit", "valid_from", "valid_to", "factor_set"], "energy-esg.emission_factor")
     if isinstance(exclude_categories, (str, bytes)):
-        raise FrameError("exclude_categories must be a tuple of item categories")
+        raise FrameError(f"exclude_categories must be a tuple of item categories (got {value_text(exclude_categories)})")
     if po_line.duplicated(["po_key", "line_no"]).any() or purchase_order["po_key"].duplicated().any() or item["itm_key"].duplicated().any():
         raise FrameError("procurement.po_line, procurement.purchase_order and inventory.item need one row per key")
     g = goods_receipt[(goods_receipt["receipt_type"] == "goods") & (goods_receipt["qty_accepted"] > 0)]

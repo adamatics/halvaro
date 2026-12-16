@@ -15,6 +15,7 @@ from halvaro.core import FrameError
 from ._guard import staged
 from ._types import DateLike
 from .projects import _day, _days
+from ._tail import value_text
 
 _OPP = ("crm.opportunity.opp_key", "crm.opportunity.cus_key", "crm.opportunity.stage", "crm.opportunity.is_open", "crm.opportunity.project_type", "crm.opportunity.country", "crm.opportunity.soil_class",
         "crm.opportunity.route_length_m", "crm.opportunity.bid_deadline")
@@ -146,7 +147,7 @@ def tender_profile(opportunity: pd.DataFrame, opp_key: str) -> pd.Series:
         ('district_heating', 'DK', 1200.0)"""
     _need(opportunity, ["opp_key", "cus_key", "project_type", "country", "soil_class", "route_length_m", "bid_deadline"], "crm.opportunity", keys=("opp_key",))
     if not isinstance(opp_key, str):
-        raise FrameError("opp_key must be one text key")
+        raise FrameError(f"opp_key must be one text key (got {type(opp_key).__name__})")
     r = opportunity[opportunity["opp_key"] == opp_key]
     if r.empty:
         raise FrameError(f"opportunity {opp_key} is not in crm.opportunity")
@@ -231,7 +232,7 @@ def win_rate(opportunity: pd.DataFrame, customer: pd.DataFrame, stage_history: p
     _need(opportunity, ["opp_key", "cus_key", "stage", "decision_date"], "crm.opportunity", keys=("opp_key",))
     _need(customer, ["cus_key", "tier"], "crm.customer", keys=("cus_key",))
     if freq not in ("year", "quarter", "month", None):
-        raise FrameError("freq is year, quarter, month or None")
+        raise FrameError(f"freq is year, quarter, month or None (got {value_text(freq)})")
     x = opportunity[opportunity["stage"].isin(["won", "lost", "withdrawn"])].copy()
     dd = _days(x["decision_date"], "decision_date")
     if dd[x["stage"].isin(_DECIDED)].isna().any():
@@ -304,7 +305,7 @@ def customer_projects(customer: pd.DataFrame, project: pd.DataFrame, contract: p
     _need(project, ["prj_key", "customer_key", "status"], "projects.project", keys=("prj_key",))
     _need(contract, ["con_key", "cus_key", "type"], "contracts.contract", keys=("con_key",))
     if by not in ("customer", "tier"):
-        raise FrameError("by is customer or tier")
+        raise FrameError(f"by is customer or tier (got {value_text(by)})")
     types = _strs(contract_types, "contract_types")
     if project["customer_key"].isna().any() or customer["tier"].isna().any():
         raise FrameError("a project without a customer_key or a customer without a tier cannot be placed in a tier share")

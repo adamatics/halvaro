@@ -13,6 +13,7 @@ from halvaro.core import FrameError, check_contiguity, rows_on
 
 from ._guard import staged
 from ._types import DateLike
+from ._tail import value_text
 
 _KB = ("DA.REF.007",)
 _COLS = ["sup_key", "itm_key", "valid_from", "valid_to", "unit_price", "currency", "con_key", "change_reason"]
@@ -168,9 +169,9 @@ def price_gaps(price_list: pd.DataFrame, *, window: tuple[DateLike, DateLike] | 
         except (ValueError, TypeError, IndexError, AttributeError) as e:
             raise FrameError(f"window is (first day, last day) as two dates: {e}") from None
         if pd.isna(first) or pd.isna(last):
-            raise FrameError("window is (first day, last day) as two dates")
+            raise FrameError(f"window is (first day, last day) as two dates (got {value_text(window)})")
         if last < first:
-            raise FrameError("window ends before it starts")
+            raise FrameError(f"window ends before it starts (got {value_text(window)})")
     # core check_contiguity is called for `violations` (its rule and detail strings are the public result); the gaps and currency changes below do not use it.
     viol = check_contiguity(p, ["sup_key", "itm_key"], table="procurement.price_list")
     s = p.sort_values(["sup_key", "itm_key", "valid_from"], kind="stable").reset_index(drop=True)

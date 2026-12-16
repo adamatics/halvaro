@@ -18,7 +18,7 @@ args:
   - PRJ-900001
 raises:
   error: FrameError
-  message: comparable must be a DataFrame with prj_key (the frame of comparable_set)
+  message: comparable must be a DataFrame with prj_key (the frame of comparable_set) (got DataFrame)
   names:
   - comparable
   - prj_key
